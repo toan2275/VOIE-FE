@@ -1,0 +1,47 @@
+<div class="whs-page">
+  <div class="whs-hero">
+    <div class="whs-hero__left">
+      <div class="whs-hero__accent"></div>
+      <div>
+        <h2 class="whs-hero__title">Xin chào, {{ username }}</h2>
+        <p class="whs-hero__subtitle">
+          Hệ thống đã khởi tạo bộ khung chuẩn module. Hiện tại chỉ kích hoạt xác thực Đăng nhập / Đăng xuất & Phân quyền RBAC.
+        </p>
+      </div>
+    </div>
+    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+      <span class="badge badge-info">Role: {{ roles.join(', ') || 'USER' }}</span>
+      <span class="badge badge-success">{{ permissions.length }} quyền</span>
+      <span class="badge badge-draft">API: {{ backendStatus }}</span>
+      <button type="button" class="btn btn-outline-danger btn-sm" (click)="onLogout()">
+        <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
+        <span>Đăng xuất</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="starter-sections">
+    <div class="whs-card" *ngFor="let section of navSections">
+      <div class="whs-card__header">
+        <h3>{{ section.title }}</h3>
+      </div>
+      <div class="whs-card__body">
+        <div class="starter-links-grid">
+          <a
+            *ngFor="let item of section.items"
+            [routerLink]="item.route"
+            class="starter-module-link"
+          >
+            <span class="starter-module-icon">
+              <i [class]="item.iconClass" aria-hidden="true"></i>
+            </span>
+            <div>
+              <strong>{{ item.label }}</strong>
+              <small>{{ item.route }} · Skeleton</small>
+            </div>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

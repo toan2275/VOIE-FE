@@ -1,0 +1,15 @@
+<app-module-scaffold
+  title="Cài đặt LLM & API"
+  subtitle="Khung cấu hình tùy chọn hệ thống và kiểm tra kết nối backend VOIE-BE"
+  iconClass="fa-solid fa-sliders"
+  moduleBadge="SYSTEM SETTINGS"
+  backendStatus="Health Ready"
+  controllerRef="HealthController (/api/v1/health)"
+  serviceRef="VoiePreferencesService & HealthService"
+  entityRef="VoiePreferences (localStorage)"
+  [endpoints]="endpoints"
+  [features]="features"
+  [pingLoading]="pingLoading"
+  [pingResult]="pingResult"
+  (testConnection)="onTestConnection()"
+></app-module-scaffold>

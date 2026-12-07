@@ -1,0 +1,95 @@
+import { Component, OnInit } from '@angular/core';
+import { Router, NavigationEnd, ActivatedRoute } from '@angular/router';
+import { filter } from 'rxjs/operators';
+import { AuthService } from './service/AuthService/auth-service.service';
+import { TokenExpiryService } from './service/AuthService/token-expiry.service';
+
+@Component({
+  selector: 'app-root',
+  templateUrl: './app.component.html',
+  styleUrls: ['./app.component.css']
+})
+export class AppComponent implements OnInit {
+  title = 'VOIE Portal';
+  showLayout = false;
+  sidebarCollapsed = false;
+  mobileSidebarOpen = false;
+
+  private routesWithoutLayout = [
+    '/login',
+    '/register',
+    '/home'
+  ];
+
+  constructor(
+    private router: Router,
+    private activatedRoute: ActivatedRoute,
+    private authService: AuthService,
+    private tokenExpiryService: TokenExpiryService
+  ) {}
+
+  ngOnInit(): void {
+    if (this.authService.isAuthenticated()) {
+      this.authService.ensurePermissionsLoaded().subscribe({
+        error: () => void 0
+      });
+    }
+
+    this.router.events.pipe(
+      filter(event => event instanceof NavigationEnd)
+    ).subscribe(() => {
+      this.updateLayoutVisibility();
+    });
+
+    this.updateLayoutVisibility();
+  }
+
+  private updateLayoutVisibility(): void {
+    const currentUrl = this.router.url;
+    const path = currentUrl.split('?')[0].split('#')[0];
+
+    if (path === '/' || currentUrl.startsWith('/#') || path === '/home') {
+      this.showLayout = false;
+      this.tokenExpiryService.stopMonitoring();
+      return;
+    }
+
+    const isRouteWithoutLayout = this.routesWithoutLayout.some(route => path === route);
+    if (isRouteWithoutLayout) {
+      this.showLayout = false;
+      this.tokenExpiryService.stopMonitoring();
+      return;
+    }
+
+    if (this.isNotFoundRoute()) {
+      this.showLayout = false;
+      return;
+    }
+
+    this.showLayout = true;
+
+    if (this.authService.isAuthenticated()) {
+      this.tokenExpiryService.startMonitoring();
+    }
+  }
+
+  private isNotFoundRoute(): boolean {
+    let route = this.activatedRoute;
+    while (route.firstChild) {
+      route = route.firstChild;
+    }
+    const componentName = route.component?.name || '';
+    return componentName.includes('NotFound');
+  }
+
+  onSidebarCollapsedChange(collapsed: boolean): void {
+    this.sidebarCollapsed = collapsed;
+    setTimeout(() => window.dispatchEvent(new Event('resize')), 100);
+    setTimeout(() => window.dispatchEvent(new Event('resize')), 310);
+    setTimeout(() => window.dispatchEvent(new Event('resize')), 500);
+  }
+
+  onMobileSidebarToggle(): void {
+    this.mobileSidebarOpen = !this.mobileSidebarOpen;
+  }
+}

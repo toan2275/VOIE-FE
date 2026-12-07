@@ -1,0 +1,15 @@
+<app-module-scaffold
+  title="Biến thể, Giá & Tồn kho Catalog"
+  subtitle="Mở rộng Catalog Voie với giá niêm yết, ảnh mẫu và tồn kho chi tiết theo SKU × Màu × Size"
+  iconClass="fa-solid fa-boxes-stacked"
+  moduleBadge="CATALOG VARIANTS"
+  backendStatus="Skeleton Ready"
+  controllerRef="CatalogVariantController (/api/v1/catalog/variants)"
+  serviceRef="CatalogVariantService"
+  entityRef="ProductVariant (product_variants)"
+  [endpoints]="endpoints"
+  [features]="features"
+  [pingLoading]="pingLoading"
+  [pingResult]="pingResult"
+  (testConnection)="onTestConnection()"
+></app-module-scaffold>

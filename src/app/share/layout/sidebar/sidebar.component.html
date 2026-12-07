@@ -1,0 +1,58 @@
+<aside class="sidebar"
+       [class.collapsed]="!shouldExpand"
+       [class.pinned]="isPinnedExpanded"
+       [class.mobile-open]="mobileOpen"
+       (mouseenter)="onMouseEnter()"
+       (mouseleave)="onMouseLeave()">
+  <button class="sidebar-edge-toggle"
+          [class.is-expanded]="shouldExpand"
+          (click)="toggleSidebar()"
+          [title]="isPinnedExpanded ? 'Thu gọn sidebar' : 'Ghim sidebar mở rộng'">
+    <span class="edge-toggle-inner">
+      <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+    </span>
+    <span class="edge-toggle-ring"></span>
+  </button>
+
+  <div class="sidebar-header">
+    <div class="sidebar-logo">
+      <div class="logo-icon">V</div>
+      <div class="logo-text-wrapper" *ngIf="shouldExpand || mobileOpen">
+        <span class="logo-text">VOIE Portal</span>
+        <span class="logo-subtext">Order Extraction AI</span>
+      </div>
+    </div>
+    <ng-container *ngIf="!mobileOpen">
+      <button class="sidebar-pin-btn"
+              *ngIf="shouldExpand"
+              (click)="toggleSidebar()"
+              [class.is-pinned]="isPinnedExpanded"
+              [title]="isPinnedExpanded ? 'Bỏ ghim' : 'Ghim sidebar'">
+        <i class="fa-solid fa-thumbtack" aria-hidden="true"></i>
+      </button>
+    </ng-container>
+    <button class="sidebar-close-btn" *ngIf="mobileOpen" (click)="mobileClose.emit()" title="Đóng menu">
+      <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  <div class="sidebar-scroll">
+    <ng-container *ngFor="let section of visibleNavSections">
+      <div class="nav-section-title" *ngIf="shouldExpand || mobileOpen">{{ section.title }}</div>
+      <div class="nav-section-divider" *ngIf="!shouldExpand && !mobileOpen"></div>
+      <nav class="sidebar-nav">
+        <a class="nav-item"
+           *ngFor="let item of section.items"
+           [routerLink]="item.route"
+           routerLinkActive="active"
+           [title]="!shouldExpand ? item.label : ''"
+           (click)="mobileClose.emit()">
+          <span class="nav-icon">
+            <i [class]="item.iconClass" aria-hidden="true"></i>
+          </span>
+          <span class="nav-label" *ngIf="shouldExpand || mobileOpen">{{ item.label }}</span>
+        </a>
+      </nav>
+    </ng-container>
+  </div>
+</aside>

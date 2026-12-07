@@ -1,0 +1,15 @@
+<app-module-scaffold
+  title="Báo cáo & Thống kê Vận hành"
+  subtitle="Tổng hợp doanh thu dự kiến, tỷ lệ chốt đơn theo nhân viên và chất lượng trích xuất NLP"
+  iconClass="fa-solid fa-chart-line"
+  moduleBadge="REPORTS & ANALYTICS"
+  backendStatus="Skeleton Ready"
+  controllerRef="ReportController (/api/v1/reports)"
+  serviceRef="ReportService"
+  entityRef="DraftOrder, SalePost, PostComment, Customer"
+  [endpoints]="endpoints"
+  [features]="features"
+  [pingLoading]="pingLoading"
+  [pingResult]="pingResult"
+  (testConnection)="onTestConnection()"
+></app-module-scaffold>

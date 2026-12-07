@@ -1,0 +1,15 @@
+<app-module-scaffold
+  title="Bài đăng bán áo & Bình luận AI"
+  subtitle="Quản lý bài đăng đa kênh, bình luận khách hàng và tự động trả lời / chốt đơn AI"
+  iconClass="fa-solid fa-bullhorn"
+  moduleBadge="SALE POSTS & AI REPLY"
+  backendStatus="BE APIs Ready"
+  controllerRef="SalePostController (/api/v1/posts)"
+  serviceRef="SalePostService"
+  entityRef="SalePost, PostComment (sale_posts, post_comments)"
+  [endpoints]="endpoints"
+  [features]="features"
+  [pingLoading]="pingLoading"
+  [pingResult]="pingResult"
+  (testConnection)="onTestConnection()"
+></app-module-scaffold>

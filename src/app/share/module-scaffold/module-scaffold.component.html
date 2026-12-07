@@ -1,0 +1,96 @@
+<div class="whs-page">
+  <div class="whs-hero">
+    <div class="whs-hero__left">
+      <div class="whs-hero__accent"></div>
+      <div>
+        <h2 class="whs-hero__title">
+          <i [class]="iconClass" aria-hidden="true" style="color: var(--whs-primary); margin-right: 8px;"></i>
+          {{ title }}
+        </h2>
+        <p class="whs-hero__subtitle">{{ subtitle }}</p>
+      </div>
+    </div>
+    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+      <span class="badge badge-info">{{ moduleBadge }}</span>
+      <span class="badge badge-success">{{ backendStatus }}</span>
+      <button
+        type="button"
+        class="btn btn-outline-primary btn-sm"
+        (click)="testConnection.emit()"
+        [disabled]="pingLoading"
+      >
+        <i class="fa-solid fa-plug-circle-check" aria-hidden="true"></i>
+        <span>{{ pingLoading ? 'Đang kiểm tra...' : 'Kiểm tra API Skeleton' }}</span>
+      </button>
+    </div>
+  </div>
+
+  <div *ngIf="pingResult" class="scaffold-ping-banner">
+    <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+    <span>{{ pingResult }}</span>
+  </div>
+
+  <div class="scaffold-meta-grid">
+    <div class="scaffold-meta-card">
+      <span class="scaffold-meta-label">Backend Controller</span>
+      <code class="scaffold-meta-value">{{ controllerRef }}</code>
+    </div>
+    <div class="scaffold-meta-card">
+      <span class="scaffold-meta-label">Angular Service</span>
+      <code class="scaffold-meta-value">{{ serviceRef }}</code>
+    </div>
+    <div class="scaffold-meta-card">
+      <span class="scaffold-meta-label">Database / Entity</span>
+      <code class="scaffold-meta-value">{{ entityRef }}</code>
+    </div>
+  </div>
+
+  <div class="scaffold-content-grid">
+    <div class="whs-card">
+      <div class="whs-card__header">
+        <h3>Hợp đồng REST API ({{ endpoints.length }} endpoints)</h3>
+      </div>
+      <div class="whs-card__body" style="padding: 0;">
+        <div class="table-responsive">
+          <table class="whs-table">
+            <thead>
+              <tr>
+                <th>Method</th>
+                <th>Endpoint</th>
+                <th>Chức năng</th>
+                <th>Quyền</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let ep of endpoints">
+                <td>
+                  <span class="badge" [ngClass]="getMethodBadgeClass(ep.method)">{{ ep.method }}</span>
+                </td>
+                <td><code>{{ ep.path }}</code></td>
+                <td>{{ ep.purpose }}</td>
+                <td><code>{{ ep.permission }}</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="whs-card">
+      <div class="whs-card__header">
+        <h3>Phạm vi chức năng trong Module</h3>
+      </div>
+      <div class="whs-card__body">
+        <div class="scaffold-feature-list">
+          <div class="scaffold-feature-item" *ngFor="let item of features">
+            <div class="scaffold-feature-head">
+              <strong>{{ item.title }}</strong>
+              <span class="badge badge-draft">{{ item.phase }}</span>
+            </div>
+            <p>{{ item.description }}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

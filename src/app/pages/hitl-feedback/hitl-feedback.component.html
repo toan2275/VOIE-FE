@@ -1,0 +1,15 @@
+<app-module-scaffold
+  title="Dữ liệu Cải tiến AI (HITL Feedback)"
+  subtitle="Thu thập mẫu chỉnh sửa thủ công của nhân viên và xuất tập dữ liệu tái huấn luyện mô hình NER"
+  iconClass="fa-solid fa-database"
+  moduleBadge="HITL DATASET"
+  backendStatus="Skeleton Ready"
+  controllerRef="HitlFeedbackController (/api/v1/hitl-feedback)"
+  serviceRef="HitlFeedbackService"
+  entityRef="HitlFeedback (hitl_feedbacks)"
+  [endpoints]="endpoints"
+  [features]="features"
+  [pingLoading]="pingLoading"
+  [pingResult]="pingResult"
+  (testConnection)="onTestConnection()"
+></app-module-scaffold>

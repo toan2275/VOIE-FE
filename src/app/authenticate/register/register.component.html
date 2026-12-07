@@ -1,0 +1,182 @@
+<div class="auth-wrapper">
+  <div class="auth-left">
+    <div class="logo" routerLink="/home" style="cursor: pointer;">
+      <div class="logo-icon">V</div>
+      <div class="logo-text">VOIE Portal</div>
+    </div>
+
+    <h1 class="auth-title">Tạo tài khoản nhân viên</h1>
+    <p class="auth-subtitle">
+      Đã có tài khoản?
+      <a routerLink="/login">Đăng nhập ngay</a>
+    </p>
+
+    <form [formGroup]="registerForm" (ngSubmit)="onSubmit()">
+      <div *ngIf="errorMessage" class="error-message">
+        <i class="fa-solid fa-circle-exclamation"></i>
+        <span>{{ errorMessage }}</span>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="fullName">Họ và tên</label>
+        <input
+          id="fullName"
+          type="text"
+          class="form-input"
+          formControlName="fullName"
+          placeholder="Nhập họ và tên của bạn"
+          [class.is-invalid]="submitted && fullName?.invalid"
+        />
+        <div class="error-text" *ngIf="submitted && fullName?.invalid">
+          <span *ngIf="fullName?.errors?.['required']">Họ và tên là bắt buộc</span>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="username">Tên đăng nhập</label>
+        <input
+          id="username"
+          type="text"
+          class="form-input"
+          formControlName="username"
+          placeholder="Tối thiểu 3 ký tự"
+          [class.is-invalid]="submitted && username?.invalid"
+        />
+        <div class="error-text" *ngIf="submitted && username?.invalid">
+          <span *ngIf="username?.errors?.['required']">Tên đăng nhập là bắt buộc</span>
+          <span *ngIf="username?.errors?.['minlength']">Tên đăng nhập phải có ít nhất 3 ký tự</span>
+        </div>
+      </div>
+
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label" for="email">Email</label>
+          <input
+            id="email"
+            type="email"
+            class="form-input"
+            formControlName="email"
+            placeholder="name@voie.local"
+            [class.is-invalid]="submitted && email?.invalid"
+          />
+          <div class="error-text" *ngIf="submitted && email?.invalid">
+            <span *ngIf="email?.errors?.['required']">Email là bắt buộc</span>
+            <span *ngIf="email?.errors?.['email']">Email không hợp lệ</span>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="phoneNumber">Số điện thoại</label>
+          <input
+            id="phoneNumber"
+            type="text"
+            class="form-input"
+            formControlName="phoneNumber"
+            placeholder="0909123456"
+          />
+        </div>
+      </div>
+
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label" for="password">Mật khẩu</label>
+          <div class="form-input-wrapper">
+            <input
+              id="password"
+              class="form-input"
+              formControlName="password"
+              [type]="hidePassword ? 'password' : 'text'"
+              placeholder="••••••••"
+              [class.is-invalid]="submitted && password?.invalid"
+            />
+            <button type="button" class="toggle-password" (click)="togglePassword()">
+              <i *ngIf="hidePassword" class="fa-regular fa-eye" aria-hidden="true"></i>
+              <i *ngIf="!hidePassword" class="fa-regular fa-eye-slash" aria-hidden="true"></i>
+            </button>
+          </div>
+          <div class="error-text" *ngIf="submitted && password?.invalid">
+            <span *ngIf="password?.errors?.['required']">Mật khẩu là bắt buộc</span>
+            <span *ngIf="password?.errors?.['minlength']">Tối thiểu 6 ký tự</span>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="confirmPassword">Xác nhận mật khẩu</label>
+          <div class="form-input-wrapper">
+            <input
+              id="confirmPassword"
+              class="form-input"
+              formControlName="confirmPassword"
+              [type]="hideConfirmPassword ? 'password' : 'text'"
+              placeholder="••••••••"
+              [class.is-invalid]="(submitted && confirmPassword?.invalid) || passwordMismatch"
+            />
+            <button type="button" class="toggle-password" (click)="toggleConfirmPassword()">
+              <i *ngIf="hideConfirmPassword" class="fa-regular fa-eye" aria-hidden="true"></i>
+              <i *ngIf="!hideConfirmPassword" class="fa-regular fa-eye-slash" aria-hidden="true"></i>
+            </button>
+          </div>
+          <div class="error-text" *ngIf="submitted && confirmPassword?.invalid">
+            <span *ngIf="confirmPassword?.errors?.['required']">Vui lòng xác nhận mật khẩu</span>
+          </div>
+          <div class="error-text" *ngIf="passwordMismatch">
+            Mật khẩu xác nhận không khớp
+          </div>
+        </div>
+      </div>
+
+      <button class="btn-primary" type="submit" [disabled]="isLoading">
+        <span *ngIf="!isLoading">Tạo tài khoản</span>
+        <i *ngIf="isLoading" class="loading-spinner fa-solid fa-rotate" aria-hidden="true"></i>
+      </button>
+    </form>
+  </div>
+
+  <div class="auth-right">
+    <div class="auth-right-inner">
+      <div class="support-top">
+        <a routerLink="/home" style="color: inherit; text-decoration: none;">Trang giới thiệu</a>
+        <div class="support-pill"><i class="fa-solid fa-house" style="font-size: 11px;"></i></div>
+      </div>
+
+      <div class="hero-card">
+        <div>
+          <h3 class="hero-text-title">Quyền mặc định Nhân viên (USER)</h3>
+          <p class="hero-text-desc">
+            Tài khoản đăng ký mới được cấp sẵn vai trò USER: trích xuất đơn hàng đa lượt,
+            so sánh mô hình, dùng trợ lý LLM, tạo và duyệt đơn hàng nháp.
+          </p>
+          <button type="button" class="btn-secondary" routerLink="/login">Đã có tài khoản</button>
+        </div>
+        <div class="hero-image-wrapper">
+          <div class="hero-preview-box">
+            <div class="preview-chat">
+              Quyền tự động gán khi đăng ký:
+            </div>
+            <div class="preview-tags">
+              <span class="p-tag p-item">CATALOG_READ</span>
+              <span class="p-tag p-color">ORDER_EXTRACT</span>
+              <span class="p-tag p-size">ORDER_CREATE</span>
+              <span class="p-tag p-qty">ORDER_REVIEW</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <h2 class="section-title">Đồng bộ chuẩn bảo mật VOIE-BE</h2>
+        <p class="section-body">
+          Mật khẩu băm BCrypt(12), xác thực JWT HS512 kèm Refresh Token tự động
+          và phân quyền thời gian thực qua Redis Cache.
+        </p>
+
+        <div class="feature-tags">
+          <span class="feature-tag">JWT HS512</span>
+          <span class="feature-tag">Auto Refresh Token</span>
+          <span class="feature-tag">Redis RBAC</span>
+          <span class="feature-tag">Bucket4j Rate Limit</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

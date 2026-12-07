@@ -1,0 +1,25 @@
+<div class="app-shell" [class.sidebar-collapsed]="sidebarCollapsed" *ngIf="showLayout">
+  <app-sidebar
+    [mobileOpen]="mobileSidebarOpen"
+    (collapsedChange)="onSidebarCollapsedChange($event)"
+    (mobileClose)="mobileSidebarOpen = false">
+  </app-sidebar>
+
+  <div class="mobile-backdrop" [class.active]="mobileSidebarOpen" (click)="mobileSidebarOpen = false"></div>
+
+  <div class="main">
+    <app-header (mobileSidebarToggle)="onMobileSidebarToggle()"></app-header>
+
+    <main class="content">
+      <router-outlet></router-outlet>
+    </main>
+
+    <app-footer></app-footer>
+  </div>
+</div>
+
+<div class="auth-shell" *ngIf="!showLayout">
+  <router-outlet></router-outlet>
+</div>
+
+<app-toastr></app-toastr>

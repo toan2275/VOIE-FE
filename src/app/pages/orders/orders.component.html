@@ -1,0 +1,15 @@
+<app-module-scaffold
+  title="Đơn hàng nháp (Draft Orders)"
+  subtitle="Quản lý danh sách đơn hàng trích xuất, truy vết bằng chứng và phê duyệt HITL"
+  iconClass="fa-solid fa-file-invoice"
+  moduleBadge="DRAFT ORDERS & HITL"
+  backendStatus="Skeleton Ready"
+  controllerRef="DraftOrderController (/api/v1/orders)"
+  serviceRef="DraftOrderService"
+  entityRef="DraftOrder, DraftOrderItem, OrderEvidenceSpan"
+  [endpoints]="endpoints"
+  [features]="features"
+  [pingLoading]="pingLoading"
+  [pingResult]="pingResult"
+  (testConnection)="onTestConnection()"
+></app-module-scaffold>

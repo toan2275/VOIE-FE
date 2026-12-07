@@ -1,0 +1,15 @@
+<app-module-scaffold
+  title="Phân quyền RBAC"
+  subtitle="Quản trị vai trò, danh mục quyền PERM_* và ma trận gán quyền toàn hệ thống"
+  iconClass="fa-solid fa-user-shield"
+  moduleBadge="RBAC MATRIX"
+  backendStatus="Skeleton Ready"
+  controllerRef="RbacController (/api/v1/rbac)"
+  serviceRef="RbacService"
+  entityRef="Role, Permission, RoleHasPermission"
+  [endpoints]="endpoints"
+  [features]="features"
+  [pingLoading]="pingLoading"
+  [pingResult]="pingResult"
+  (testConnection)="onTestConnection()"
+></app-module-scaffold>
