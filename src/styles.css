@@ -1,5 +1,4 @@
-/* Import ngx-toastr styles */
-@import 'ngx-toastr/toastr';
+/* ngx-toastr styles are included via angular.json */
 
 /* ========== RESET CƠ BẢN ========== */
 *,
