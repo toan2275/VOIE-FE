@@ -1,6 +1,6 @@
 <div class="auth-wrapper">
   <div class="auth-left">
-    <div class="logo" routerLink="/home" style="cursor: pointer;">
+    <div class="logo" routerLink="/login" style="cursor: pointer;">
       <div class="logo-icon">V</div>
       <div class="logo-text">VOIE Portal</div>
     </div>
@@ -65,37 +65,39 @@
         <i *ngIf="isLoading" class="loading-spinner fa-solid fa-rotate" aria-hidden="true"></i>
       </button>
 
-      <div class="divider">
-        <div class="divider-line"></div>
-        <span>TÀI KHOẢN MẪU (DEV SEED)</span>
-        <div class="divider-line"></div>
-      </div>
+      <ng-container *ngIf="enableDemoLogin">
+        <div class="divider">
+          <div class="divider-line"></div>
+          <span>TÀI KHOẢN MẪU (DEV SEED)</span>
+          <div class="divider-line"></div>
+        </div>
 
-      <div class="demo-accounts">
-        <button type="button" class="btn-demo" (click)="fillDemoAccount('admin')">
-          <i class="fa-solid fa-user-shield"></i>
-          <div>
-            <strong>admin / Admin&#64;123</strong>
-            <span>Toàn quyền (Catalog + Trích xuất + Duyệt đơn)</span>
-          </div>
-        </button>
+        <div class="demo-accounts">
+          <button type="button" class="btn-demo" (click)="fillDemoAccount('admin')">
+            <i class="fa-solid fa-user-shield"></i>
+            <div>
+              <strong>admin / Admin&#64;123</strong>
+              <span>Toàn quyền (Catalog + Trích xuất + Duyệt đơn)</span>
+            </div>
+          </button>
 
-        <button type="button" class="btn-demo" (click)="fillDemoAccount('staff')">
-          <i class="fa-solid fa-headset"></i>
-          <div>
-            <strong>staff / Staff&#64;123</strong>
-            <span>Nhân viên chốt đơn (Trích xuất + Tạo &amp; Duyệt đơn)</span>
-          </div>
-        </button>
-      </div>
+          <button type="button" class="btn-demo" (click)="fillDemoAccount('staff')">
+            <i class="fa-solid fa-headset"></i>
+            <div>
+              <strong>staff / Staff&#64;123</strong>
+              <span>Nhân viên chốt đơn (Trích xuất + Tạo &amp; Duyệt đơn)</span>
+            </div>
+          </button>
+        </div>
+      </ng-container>
     </form>
   </div>
 
   <div class="auth-right">
     <div class="auth-right-inner">
       <div class="support-top">
-        <a routerLink="/home" style="color: inherit; text-decoration: none;">Trang giới thiệu</a>
-        <div class="support-pill"><i class="fa-solid fa-house" style="font-size: 11px;"></i></div>
+        <a routerLink="/register" style="color: inherit; text-decoration: none;">Đăng ký tài khoản</a>
+        <div class="support-pill"><i class="fa-solid fa-user-plus" style="font-size: 11px;"></i></div>
       </div>
 
       <div class="hero-card">
@@ -105,7 +107,7 @@
             Gộp hội thoại đa lượt kiểu Pancake, chuẩn hóa 20 SKU áo Voie bằng Hybrid BIO-NER +
             Damerau-Levenshtein, giữ nguyên địa chỉ gốc và không tự điền số lượng thiếu.
           </p>
-          <button type="button" class="btn-secondary" routerLink="/home">Khám phá VOIE</button>
+          <button type="button" class="btn-secondary" routerLink="/register">Đăng ký nhân viên</button>
         </div>
         <div class="hero-image-wrapper">
           <div class="hero-preview-box">

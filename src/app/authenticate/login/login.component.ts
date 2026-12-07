@@ -3,6 +3,7 @@ import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Router, ActivatedRoute } from '@angular/router';
 import { ToastrService } from '../../service/SystemService/toastr.service';
 import { AuthService } from '../../service/AuthService/auth-service.service';
+import { BaseURL } from '../../../environments/BaseURL';
 
 @Component({
   selector: 'app-login',
@@ -16,6 +17,7 @@ export class LoginComponent implements OnInit {
   hidePassword = true;
   submitted = false;
   returnUrl = '/dashboard';
+  readonly enableDemoLogin = BaseURL.ENABLE_DEMO_LOGIN;
 
   constructor(
     private fb: FormBuilder,

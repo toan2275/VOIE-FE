@@ -31,6 +31,7 @@ export class JwtInterceptor implements HttpInterceptor {
     const path = url.split('?')[0];
     return path.endsWith('/auth/login') ||
       path.endsWith('/auth/register') ||
-      path.endsWith('/auth/refresh-token');
+      path.endsWith('/auth/refresh-token') ||
+      path.endsWith('/auth/logout');
   }
 }

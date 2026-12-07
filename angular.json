@@ -27,8 +27,7 @@
             "styles": [
               "src/styles.css",
               "src/styles/shared-colors.css",
-              "src/styles/voie-components.css",
-              "src/styles/voie-pages.css"
+              "src/styles/voie-components.css"
             ],
             "scripts": []
           },
