@@ -1,58 +1,79 @@
-.starter-sections {
+.dashboard-compact-value {
+  font-size: 1.15rem;
+}
+
+.dashboard-sections {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
 
-.starter-links-grid {
+.module-links-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 10px;
 }
 
-.starter-module-link {
+.module-link-card {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: 10px;
-  border: 1px solid var(--whs-border, #e5e7eb);
-  background: #f8fafc;
-  text-decoration: none;
-  color: var(--whs-text-main, #0f172a);
-  transition: border-color 0.2s ease, background 0.2s ease;
-}
-
-.starter-module-link:hover {
-  border-color: var(--whs-primary, #047857);
-  background: rgba(4, 120, 87, 0.05);
-}
-
-.starter-module-icon {
-  width: 36px;
-  height: 36px;
+  gap: 11px;
+  padding: 11px 12px;
   border-radius: 8px;
-  background: rgba(4, 120, 87, 0.1);
-  color: var(--whs-primary, #047857);
+  border: 1px solid var(--voie-border, #e2e8f0);
+  background: var(--voie-surface-subtle, #f8fafc);
+  text-decoration: none;
+  color: var(--voie-text, #0f172a);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.module-link-card:hover {
+  border-color: var(--voie-primary-soft-border, #a5b4fc);
+  background: var(--voie-surface-elevated, #ffffff);
+}
+
+.module-link-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  background: var(--voie-primary-soft, #eef2ff);
+  color: var(--voie-primary-text, #4f46e5);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  font-size: 13.5px;
 }
 
-.starter-module-link strong {
+.module-link-info {
+  min-width: 0;
+}
+
+.module-link-info strong {
   display: block;
-  font-size: 0.9rem;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--voie-text, #0f172a);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.starter-module-link small {
+.module-link-info small {
   display: block;
-  font-size: 0.76rem;
-  color: var(--whs-text-muted, #64748b);
+  margin-top: 1px;
+  font-size: 11px;
+  color: var(--voie-text-muted, #64748b);
 }
 
-@media (max-width: 992px) {
-  .starter-sections {
+@media (max-width: 1024px) {
+  .dashboard-sections {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 540px) {
+  .module-links-grid {
     grid-template-columns: 1fr;
   }
 }

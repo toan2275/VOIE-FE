@@ -2,6 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { Router, NavigationEnd, ActivatedRoute } from '@angular/router';
 import { filter } from 'rxjs/operators';
 import { AuthService } from './service/AuthService/auth-service.service';
+import { ThemeService } from './service/SystemService/theme.service';
 import { TokenExpiryService } from './service/AuthService/token-expiry.service';
 
 @Component({
@@ -25,7 +26,8 @@ export class AppComponent implements OnInit {
     private router: Router,
     private activatedRoute: ActivatedRoute,
     private authService: AuthService,
-    private tokenExpiryService: TokenExpiryService
+    private tokenExpiryService: TokenExpiryService,
+    private themeService: ThemeService
   ) {}
 
   ngOnInit(): void {

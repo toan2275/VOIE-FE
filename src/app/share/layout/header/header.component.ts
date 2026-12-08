@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, Output, EventEmitter } from '@angular/core';
+import { Component, OnInit, OnDestroy, Output, EventEmitter, HostListener, ElementRef } from '@angular/core';
 import { Router, NavigationEnd, ActivatedRoute } from '@angular/router';
 import { AuthService } from '../../../service/AuthService/auth-service.service';
 import { ToastrService } from '../../../service/SystemService/toastr.service';
@@ -23,6 +23,7 @@ export class HeaderComponent implements OnInit, OnDestroy {
 
   backendOnline: boolean | null = null;
   defaultEngine = 'M3_hybrid_ner_norm';
+  userMenuOpen = false;
 
   private destroy$ = new Subject<void>();
 
@@ -31,7 +32,8 @@ export class HeaderComponent implements OnInit, OnDestroy {
     private router: Router,
     private activatedRoute: ActivatedRoute,
     private toastr: ToastrService,
-    private healthService: HealthService
+    private healthService: HealthService,
+    private elementRef: ElementRef<HTMLElement>
   ) {}
 
   ngOnInit(): void {
@@ -40,7 +42,10 @@ export class HeaderComponent implements OnInit, OnDestroy {
 
     this.router.events
       .pipe(filter(event => event instanceof NavigationEnd), takeUntil(this.destroy$))
-      .subscribe(() => this.updatePageInfo());
+      .subscribe(() => {
+        this.userMenuOpen = false;
+        this.updatePageInfo();
+      });
 
     this.authService.authState$
       .pipe(takeUntil(this.destroy$))
@@ -50,9 +55,9 @@ export class HeaderComponent implements OnInit, OnDestroy {
           this.avatarInitial = state.username.charAt(0).toUpperCase();
           const roles = (state.roles || []).map((r) => (r || '').trim().toUpperCase());
           if (roles.includes('ADMIN')) {
-            this.roleDisplay = 'Quản trị viên (ADMIN)';
+            this.roleDisplay = 'Quản trị viên';
           } else if (roles.includes('MANAGER')) {
-            this.roleDisplay = 'Quản lý (MANAGER)';
+            this.roleDisplay = 'Quản lý';
           } else {
             this.roleDisplay = 'Nhân viên chốt đơn';
           }
@@ -65,7 +70,24 @@ export class HeaderComponent implements OnInit, OnDestroy {
     this.destroy$.complete();
   }
 
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent): void {
+    if (this.userMenuOpen && !this.elementRef.nativeElement.contains(event.target as Node)) {
+      this.userMenuOpen = false;
+    }
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    this.userMenuOpen = false;
+  }
+
+  toggleUserMenu(): void {
+    this.userMenuOpen = !this.userMenuOpen;
+  }
+
   checkBackendHealth(): void {
+    this.backendOnline = null;
     this.healthService.getHealth()
       .pipe(
         takeUntil(this.destroy$),
@@ -94,18 +116,22 @@ export class HeaderComponent implements OnInit, OnDestroy {
   }
 
   viewProfile(): void {
+    this.userMenuOpen = false;
     this.router.navigate(['/account/profile']);
   }
 
   changePassword(): void {
+    this.userMenuOpen = false;
     this.router.navigate(['/account/change-password']);
   }
 
   settings(): void {
+    this.userMenuOpen = false;
     this.router.navigate(['/account/settings']);
   }
 
   logout(): void {
+    this.userMenuOpen = false;
     this.authService.logout();
     this.toastr.success('Thành công', 'Đăng xuất thành công');
     this.router.navigate(['/login']);

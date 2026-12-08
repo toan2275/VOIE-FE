@@ -1,0 +1,77 @@
+<div class="theme-switcher">
+  <button
+    type="button"
+    class="theme-icon-btn"
+    (click)="toggleMode()"
+    [title]="mode === 'light' ? 'Chuyển chế độ tối' : 'Chuyển chế độ sáng'"
+    [attr.aria-label]="mode === 'light' ? 'Chuyển chế độ tối' : 'Chuyển chế độ sáng'">
+    <i class="fa-regular" [ngClass]="mode === 'light' ? 'fa-moon' : 'fa-sun'" aria-hidden="true"></i>
+  </button>
+
+  <div class="color-picker-wrap">
+    <button
+      type="button"
+      class="theme-icon-btn"
+      (click)="togglePicker()"
+      [class.is-active]="pickerOpen"
+      title="Chỉnh màu chủ đạo"
+      aria-label="Chỉnh màu chủ đạo"
+      [attr.aria-expanded]="pickerOpen">
+      <span class="color-dot" [style.background]="primaryColor" aria-hidden="true"></span>
+    </button>
+
+    <div class="color-popover" *ngIf="pickerOpen" role="dialog" aria-label="Tùy chỉnh giao diện">
+      <div class="popover-row popover-head">
+        <span class="popover-title">Giao diện</span>
+        <button type="button" class="reset-link" (click)="resetDefault()">Mặc định</button>
+      </div>
+
+      <div class="mode-switch">
+        <button
+          type="button"
+          class="mode-btn"
+          [class.is-selected]="mode === 'light'"
+          (click)="mode !== 'light' && toggleMode()">
+          <i class="fa-regular fa-sun" aria-hidden="true"></i>
+          <span>Sáng</span>
+        </button>
+        <button
+          type="button"
+          class="mode-btn"
+          [class.is-selected]="mode === 'dark'"
+          (click)="mode !== 'dark' && toggleMode()">
+          <i class="fa-regular fa-moon" aria-hidden="true"></i>
+          <span>Tối</span>
+        </button>
+      </div>
+
+      <div class="popover-label">Màu chủ đạo</div>
+      <div class="preset-grid">
+        <button
+          type="button"
+          *ngFor="let preset of presets"
+          class="preset-swatch"
+          [style.background]="preset.hex"
+          [class.is-selected]="primaryColor === preset.hex"
+          [title]="preset.name"
+          [attr.aria-label]="preset.name"
+          (click)="selectColor(preset.hex)">
+          <i *ngIf="primaryColor === preset.hex" class="fa-solid fa-check" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <label class="custom-color-bar">
+        <span>Chọn màu tùy ý</span>
+        <span class="custom-color-right">
+          <code class="mono-code">{{ primaryColor }}</code>
+          <input
+            type="color"
+            class="native-color-input"
+            [value]="primaryColor"
+            (input)="onColorInput($event)"
+            aria-label="Chọn mã màu tùy ý" />
+        </span>
+      </label>
+    </div>
+  </div>
+</div>

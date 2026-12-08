@@ -4,34 +4,34 @@
        [class.mobile-open]="mobileOpen"
        (mouseenter)="onMouseEnter()"
        (mouseleave)="onMouseLeave()">
-  <button class="sidebar-edge-toggle"
-          [class.is-expanded]="shouldExpand"
-          (click)="toggleSidebar()"
-          [title]="isPinnedExpanded ? 'Thu gọn sidebar' : 'Ghim sidebar mở rộng'">
-    <span class="edge-toggle-inner">
-      <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
-    </span>
-    <span class="edge-toggle-ring"></span>
-  </button>
 
   <div class="sidebar-header">
-    <div class="sidebar-logo">
-      <div class="logo-icon">V</div>
+    <a class="sidebar-logo" routerLink="/dashboard" (click)="mobileClose.emit()">
+      <div class="logo-icon" aria-hidden="true">V</div>
       <div class="logo-text-wrapper" *ngIf="shouldExpand || mobileOpen">
         <span class="logo-text">VOIE Portal</span>
-        <span class="logo-subtext">Order Extraction AI</span>
+        <span class="logo-subtext">Order Extraction</span>
       </div>
-    </div>
-    <ng-container *ngIf="!mobileOpen">
-      <button class="sidebar-pin-btn"
-              *ngIf="shouldExpand"
-              (click)="toggleSidebar()"
-              [class.is-pinned]="isPinnedExpanded"
-              [title]="isPinnedExpanded ? 'Bỏ ghim' : 'Ghim sidebar'">
-        <i class="fa-solid fa-thumbtack" aria-hidden="true"></i>
-      </button>
-    </ng-container>
-    <button class="sidebar-close-btn" *ngIf="mobileOpen" (click)="mobileClose.emit()" title="Đóng menu">
+    </a>
+
+    <button
+      *ngIf="!mobileOpen"
+      type="button"
+      class="sidebar-pin-btn"
+      (click)="toggleSidebar()"
+      [class.is-pinned]="isPinnedExpanded"
+      [title]="isPinnedExpanded ? 'Thu gọn thanh điều hướng' : 'Ghim mở rộng'"
+      [attr.aria-label]="isPinnedExpanded ? 'Thu gọn thanh điều hướng' : 'Ghim mở rộng'">
+      <i class="fa-solid" [ngClass]="isPinnedExpanded ? 'fa-angles-left' : 'fa-angles-right'" aria-hidden="true"></i>
+    </button>
+
+    <button
+      *ngIf="mobileOpen"
+      type="button"
+      class="sidebar-close-btn"
+      (click)="mobileClose.emit()"
+      title="Đóng menu"
+      aria-label="Đóng menu">
       <i class="fa-solid fa-xmark" aria-hidden="true"></i>
     </button>
   </div>
@@ -40,7 +40,8 @@
     <ng-container *ngFor="let section of visibleNavSections">
       <div class="nav-section-title" *ngIf="shouldExpand || mobileOpen">{{ section.title }}</div>
       <div class="nav-section-divider" *ngIf="!shouldExpand && !mobileOpen"></div>
-      <nav class="sidebar-nav">
+
+      <nav class="sidebar-nav" [attr.aria-label]="section.title">
         <a class="nav-item"
            *ngFor="let item of section.items"
            [routerLink]="item.route"

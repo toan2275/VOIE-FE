@@ -1,6 +1,6 @@
 /* ngx-toastr styles are included via angular.json */
 
-/* ========== RESET CƠ BẢN ========== */
+/* ========== RESET & BASE TYPOGRAPHY ========== */
 *,
 *::before,
 *::after {
@@ -9,7 +9,8 @@
   padding: 0;
 }
 
-html, body {
+html,
+body {
   height: 100%;
 }
 
@@ -17,12 +18,15 @@ body {
   font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   font-size: 14px;
   line-height: 1.5;
-  color: #1f2933;
-  background-color: #f3f4f6;
+  color: var(--voie-text, #0f172a);
+  background-color: var(--voie-bg, #f8fafc);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
-/* Bỏ style mặc định của ul, button, a */
-ul {
+ul,
+ol {
   list-style: none;
 }
 
@@ -38,244 +42,209 @@ a {
   text-decoration: none;
 }
 
-/* ========== THEME BIẾN DÙNG CHUNG ========== */
-/* Dùng :root để sau này đổi theme rất nhanh */
-:root {
-  --whs-primary: #047857;      /* màu chính (có thể đổi theo brand) */
-  --whs-primary-dark: #065f46;
-  --whs-accent: #f97316;       /* màu nhấn (ví dụ báo cáo, biểu đồ) */
-  --whs-bg: #f3f4f6;
-  --whs-card-bg: #ffffff;
-  --whs-border: #e5e7eb;
-  --whs-text-main: #111827;
-  --whs-text-muted: #6b7280;
-  --whs-danger: #dc2626;
-  --whs-success: #16a34a;
-  --whs-warning: #facc15;
-
-  --whs-radius-sm: 4px;
-  --whs-radius-md: 8px;
-  --whs-radius-lg: 12px;
-
-  --whs-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
-  --whs-shadow-md: 0 4px 8px rgba(15, 23, 42, 0.08);
+code,
+pre,
+.mono-code {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
-/* ========== APP LAYOUT ========== */
-
-.app-shell {
-  display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
-  grid-template-rows: 56px minmax(0, 1fr);
-  grid-template-areas:
-    "sidebar header"
-    "sidebar content";
-  height: 100vh;
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
-/* Sidebar */
-.app-sidebar {
-  grid-area: sidebar;
-  background-color: #020617;
-  color: #e5e7eb;
-  display: flex;
-  flex-direction: column;
-  padding: 12px;
-}
-
-.app-logo {
-  font-size: 18px;
-  font-weight: 700;
-  margin-bottom: 16px;
-  padding: 8px 10px;
-  border-radius: var(--whs-radius-md);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: linear-gradient(135deg, #0f172a, #020617);
-}
-
-.app-nav-section-title {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: #6b7280;
-  margin: 12px 8px 4px;
-}
-
-.app-nav-item {
-  padding: 8px 10px;
-  border-radius: var(--whs-radius-md);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  color: #e5e7eb;
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
-
-.app-nav-item:hover {
-  background-color: rgba(148, 163, 184, 0.12);
-}
-
-.app-nav-item.active {
-  background-color: rgba(37, 99, 235, 0.3);
-  color: #dbeafe;
-}
-
-/* Header */
-.app-header {
-  grid-area: header;
-  background-color: var(--whs-card-bg);
-  border-bottom: 1px solid var(--whs-border);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 16px;
-}
-
-.app-header-left {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.app-header-title {
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.app-header-subtitle {
-  font-size: 12px;
-  color: var(--whs-text-muted);
-}
-
-/* Content */
-.app-content {
-  grid-area: content;
-  padding: 16px;
-  overflow: auto;
-  background-color: var(--whs-bg);
-}
-
-/* Card chung cho VOIE Portal */
-.whs-card {
-  background-color: var(--whs-card-bg);
-  border-radius: var(--whs-radius-md);
-  padding: 16px;
-  box-shadow: var(--whs-shadow-sm);
-  border: 1px solid var(--whs-border);
-}
-
-.whs-card-title {
-  font-size: 15px;
-  font-weight: 600;
-  margin-bottom: 8px;
-}
-
-.whs-card-subtitle {
-  font-size: 12px;
-  color: var(--whs-text-muted);
-}
-
-/* ========== BUTTON STYLE CƠ BẢN ========== */
-
+/* ========== UNIFIED BUTTONS ========== */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: var(--whs-radius-sm);
-  font-size: 13px;
-  font-weight: 500;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: var(--voie-radius-md, 8px);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.35;
   border: 1px solid transparent;
-  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  white-space: nowrap;
+}
+
+.btn:focus-visible {
+  outline: none;
+  box-shadow: var(--voie-focus-ring);
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.btn-sm {
+  padding: 6px 11px;
+  font-size: 12.5px;
+  border-radius: var(--voie-radius-sm, 6px);
 }
 
 .btn-primary {
-  background-color: var(--whs-primary);
-  color: #ffffff;
+  background-color: var(--voie-primary, #4f46e5);
+  color: var(--voie-primary-contrast, #ffffff);
+  box-shadow: 0 1px 2px var(--voie-primary-shadow, rgba(79, 70, 229, 0.24));
 }
 
-.btn-primary:hover {
-  background-color: var(--whs-primary-dark);
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--voie-primary-hover, #4338ca);
+  box-shadow: 0 4px 12px var(--voie-primary-shadow, rgba(79, 70, 229, 0.24));
 }
 
-.btn-outline {
-  background-color: transparent;
-  border-color: var(--whs-border);
-  color: var(--whs-text-main);
+.btn-secondary {
+  background-color: var(--voie-surface, #ffffff);
+  color: var(--voie-text-secondary, #334155);
+  border-color: var(--voie-border, #e2e8f0);
 }
 
-.btn-outline:hover {
-  border-color: var(--whs-primary);
-  color: var(--whs-primary);
+.btn-secondary:hover:not(:disabled) {
+  background-color: var(--voie-surface-hover, #f8fafc);
+  border-color: var(--voie-border-strong, #cbd5e1);
+  color: var(--voie-text, #0f172a);
 }
 
-/* ========== TOASTR TINH CHỈNH NHẸ ========== */
+.btn-outline,
+.btn-outline-primary {
+  background-color: var(--voie-surface, #ffffff);
+  border-color: var(--voie-border, #e2e8f0);
+  color: var(--voie-text-secondary, #334155);
+}
 
+.btn-outline:hover:not(:disabled),
+.btn-outline-primary:hover:not(:disabled) {
+  border-color: var(--voie-primary-soft-border, #c7d2fe);
+  background-color: var(--voie-primary-soft, #eef2ff);
+  color: var(--voie-primary-text, #4338ca);
+}
+
+.btn-outline-danger {
+  background-color: var(--voie-surface, #ffffff);
+  border-color: var(--voie-soft-danger-border, #fecaca);
+  color: var(--voie-soft-danger-text, #dc2626);
+}
+
+.btn-outline-danger:hover:not(:disabled) {
+  background-color: var(--voie-soft-danger-bg, #fef2f2);
+}
+
+/* ========== UNIFIED FORM CONTROLS ========== */
+.form-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--voie-text-secondary, #334155);
+  margin-bottom: 6px;
+}
+
+.form-control {
+  width: 100%;
+  padding: 9px 12px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--voie-text, #0f172a);
+  background-color: var(--voie-input-bg, #ffffff);
+  border: 1px solid var(--voie-border-strong, #cbd5e1);
+  border-radius: var(--voie-radius-md, 8px);
+  outline: none;
+  font-family: inherit;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+
+.form-control::placeholder {
+  color: var(--voie-text-faint, #94a3b8);
+}
+
+.form-control:focus {
+  border-color: var(--voie-primary, #4f46e5);
+  box-shadow: var(--voie-focus-ring);
+}
+
+.form-control.is-invalid {
+  border-color: var(--danger-500, #ef4444);
+}
+
+.text-danger {
+  display: block;
+  margin-top: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--voie-soft-danger-text, #dc2626);
+}
+
+/* ========== UNIFIED BADGES ========== */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.badge-indigo {
+  background-color: var(--voie-primary-soft, #eef2ff);
+  color: var(--voie-primary-text, #4338ca);
+  border: 1px solid var(--voie-primary-soft-border, #c7d2fe);
+}
+
+.badge-info {
+  background-color: var(--voie-soft-info-bg, #eff6ff);
+  color: var(--voie-soft-info-text, #1d4ed8);
+  border: 1px solid var(--voie-soft-info-border, #bfdbfe);
+}
+
+.badge-success {
+  background-color: var(--voie-soft-success-bg, #ecfdf5);
+  color: var(--voie-soft-success-text, #047857);
+  border: 1px solid var(--voie-soft-success-border, #a7f3d0);
+}
+
+.badge-warning {
+  background-color: var(--voie-soft-warning-bg, #fffbeb);
+  color: var(--voie-soft-warning-text, #b45309);
+  border: 1px solid var(--voie-soft-warning-border, #fde68a);
+}
+
+.badge-danger {
+  background-color: var(--voie-soft-danger-bg, #fef2f2);
+  color: var(--voie-soft-danger-text, #b91c1c);
+  border: 1px solid var(--voie-soft-danger-border, #fecaca);
+}
+
+.badge-draft {
+  background-color: var(--voie-surface-subtle, #f1f5f9);
+  color: var(--voie-text-muted, #64748b);
+  border: 1px solid var(--voie-border, #e2e8f0);
+}
+
+/* ========== TOASTR REFINEMENTS ========== */
 .toast-top-right {
-  top: 70px;
+  top: 66px;
   right: 16px;
 }
 
 .toast-success {
-  background-color: var(--whs-success) !important;
+  background-color: var(--success-600, #059669) !important;
 }
 
 .toast-error {
-  background-color: var(--whs-danger) !important;
+  background-color: var(--danger-600, #dc2626) !important;
 }
 
 .toast-warning {
-  background-color: var(--whs-warning) !important;
-  color: #3f3f46 !important;
+  background-color: var(--warning-500, #f59e0b) !important;
+  color: #1e293b !important;
 }
 
-/* ========== CHART CONTAINER CƠ BẢN ========== */
-
-.whs-chart-card {
-  background-color: var(--whs-card-bg);
-  border-radius: var(--whs-radius-md);
-  padding: 16px;
-  box-shadow: var(--whs-shadow-sm);
-  border: 1px solid var(--whs-border);
-}
-
-.whs-chart-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 12px;
-}
-
-.whs-chart-title {
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.whs-chart-subtitle {
-  font-size: 12px;
-  color: var(--whs-text-muted);
-}
-
-@media (max-width: 1024px) {
-  .app-shell {
-    grid-template-columns: 86px minmax(0, 1fr);
-  }
-}
-
-@media (max-width: 600px) {
-  .app-shell {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-    grid-template-areas:
-      "header"
-      "content";
-  }
-
-  .app-sidebar {
-    display: none;
-  }
+.toast-info {
+  background-color: var(--voie-primary, #4f46e5) !important;
 }
