@@ -6,7 +6,8 @@ import { ToastrService } from '../../../service/SystemService/toastr.service';
 
 @Component({
   selector: 'app-change-password',
-  templateUrl: './change-password.component.html'
+  templateUrl: './change-password.component.html',
+  styleUrls: ['./change-password.component.css']
 })
 export class ChangePasswordComponent {
   passwordForm: FormGroup;

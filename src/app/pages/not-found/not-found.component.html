@@ -1,42 +1,21 @@
 <div class="not-found-container">
-  <div class="not-found-content">
-    <div class="illustration">
-      <div class="number-404">
-        <span class="digit">4</span>
-        <span class="digit middle">
-          <svg class="warehouse-icon" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-            <rect x="18" y="34" width="64" height="52" rx="8" fill="#ecfdf5" stroke="#047857" stroke-width="3"/>
-            <line x1="30" y1="50" x2="70" y2="50" stroke="#10b981" stroke-width="4" stroke-linecap="round"/>
-            <line x1="30" y1="62" x2="62" y2="62" stroke="#10b981" stroke-width="4" stroke-linecap="round"/>
-            <line x1="30" y1="74" x2="50" y2="74" stroke="#6ee7b7" stroke-width="4" stroke-linecap="round"/>
-          </svg>
-        </span>
-        <span class="digit">4</span>
-      </div>
+  <div class="not-found-card">
+    <div class="code-404">404</div>
+    <h1 class="error-title">Không tìm thấy trang</h1>
+    <p class="error-description">
+      Đường dẫn bạn truy cập không tồn tại hoặc đã bị di chuyển.
+    </p>
 
-      <div class="deco-box deco-box-1"></div>
-      <div class="deco-box deco-box-2"></div>
-      <div class="deco-box deco-box-3"></div>
-    </div>
+    <div class="action-buttons">
+      <button type="button" class="btn btn-primary" (click)="goHome()">
+        <i class="fa-solid fa-house" aria-hidden="true"></i>
+        <span>Về Dashboard</span>
+      </button>
 
-    <div class="message-section">
-      <h1 class="error-title">Trang không tồn tại</h1>
-      <p class="error-description">
-        Rất tiếc, trang bạn đang tìm kiếm không tồn tại hoặc đã bị di chuyển.<br>
-        Vui lòng kiểm tra lại đường dẫn hoặc quay về trang chủ VOIE.
-      </p>
-
-      <div class="action-buttons">
-        <button class="btn btn-primary" (click)="goHome()">
-          <i class="fa-solid fa-house btn-icon" aria-hidden="true"></i>
-          Về Dashboard
-        </button>
-
-        <button class="btn btn-secondary" (click)="goBack()">
-          <i class="fa-solid fa-arrow-left btn-icon" aria-hidden="true"></i>
-          Quay lại
-        </button>
-      </div>
+      <button type="button" class="btn btn-secondary" (click)="goBack()">
+        <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+        <span>Quay lại</span>
+      </button>
     </div>
   </div>
 </div>

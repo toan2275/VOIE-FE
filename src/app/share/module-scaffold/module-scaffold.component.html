@@ -1,96 +1,123 @@
-<div class="whs-page">
-  <div class="whs-hero">
-    <div class="whs-hero__left">
-      <div class="whs-hero__accent"></div>
-      <div>
-        <h2 class="whs-hero__title">
-          <i [class]="iconClass" aria-hidden="true" style="color: var(--whs-primary); margin-right: 8px;"></i>
-          {{ title }}
-        </h2>
-        <p class="whs-hero__subtitle">{{ subtitle }}</p>
-      </div>
+<div class="voie-page">
+  <section class="voie-page-header">
+    <div>
+      <h2 class="voie-page-title">
+        <i [class]="iconClass" aria-hidden="true" class="module-title-icon"></i>
+        {{ title }}
+      </h2>
+      <p class="voie-page-subtitle">{{ subtitle }}</p>
     </div>
-    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-      <span class="badge badge-info">{{ moduleBadge }}</span>
-      <span class="badge badge-success">{{ backendStatus }}</span>
+
+    <div class="voie-page-actions">
+      <span class="badge badge-indigo">{{ moduleBadge }}</span>
+      <span class="badge" [ngClass]="getStatusBadgeClass(backendStatus)">{{ backendStatus }}</span>
       <button
         type="button"
-        class="btn btn-outline-primary btn-sm"
+        class="btn btn-primary btn-sm"
         (click)="testConnection.emit()"
-        [disabled]="pingLoading"
-      >
-        <i class="fa-solid fa-plug-circle-check" aria-hidden="true"></i>
-        <span>{{ pingLoading ? 'Đang kiểm tra...' : 'Kiểm tra API Skeleton' }}</span>
+        [disabled]="pingLoading">
+        <i class="fa-solid" [ngClass]="pingLoading ? 'fa-spinner fa-spin' : 'fa-plug-circle-check'" aria-hidden="true"></i>
+        <span>{{ pingLoading ? 'Đang kiểm tra...' : 'Kiểm tra API' }}</span>
       </button>
     </div>
+  </section>
+
+  <!-- Only show result banner when actively testing or result returned -->
+  <div *ngIf="pingState === 'loading'" class="voie-alert voie-alert--info" role="status">
+    <div class="voie-alert__content">
+      <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+      <span>Đang kiểm tra kết nối API...</span>
+    </div>
   </div>
 
-  <div *ngIf="pingResult" class="scaffold-ping-banner">
-    <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
-    <span>{{ pingResult }}</span>
+  <div *ngIf="pingState === 'success'" class="voie-alert voie-alert--success" role="status">
+    <div class="voie-alert__content">
+      <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+      <span>{{ pingResult }}</span>
+    </div>
   </div>
 
-  <div class="scaffold-meta-grid">
+  <div *ngIf="pingState === 'error'" class="voie-alert voie-alert--error" role="alert">
+    <div class="voie-alert__content">
+      <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+      <span>{{ pingResult }}</span>
+    </div>
+    <button type="button" class="btn btn-outline btn-sm" (click)="testConnection.emit()">Thử lại</button>
+  </div>
+
+  <!-- Architecture metadata strip -->
+  <section class="scaffold-meta-grid">
     <div class="scaffold-meta-card">
       <span class="scaffold-meta-label">Backend Controller</span>
-      <code class="scaffold-meta-value">{{ controllerRef }}</code>
+      <code class="scaffold-meta-value mono-code">{{ controllerRef }}</code>
     </div>
+
     <div class="scaffold-meta-card">
       <span class="scaffold-meta-label">Angular Service</span>
-      <code class="scaffold-meta-value">{{ serviceRef }}</code>
+      <code class="scaffold-meta-value mono-code">{{ serviceRef }}</code>
     </div>
+
     <div class="scaffold-meta-card">
       <span class="scaffold-meta-label">Database / Entity</span>
-      <code class="scaffold-meta-value">{{ entityRef }}</code>
+      <code class="scaffold-meta-value mono-code">{{ entityRef }}</code>
     </div>
-  </div>
+  </section>
 
+  <!-- Main 2-column contract & scope grid -->
   <div class="scaffold-content-grid">
-    <div class="whs-card">
-      <div class="whs-card__header">
-        <h3>Hợp đồng REST API ({{ endpoints.length }} endpoints)</h3>
-      </div>
-      <div class="whs-card__body" style="padding: 0;">
-        <div class="table-responsive">
-          <table class="whs-table">
-            <thead>
-              <tr>
-                <th>Method</th>
-                <th>Endpoint</th>
-                <th>Chức năng</th>
-                <th>Quyền</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr *ngFor="let ep of endpoints">
-                <td>
-                  <span class="badge" [ngClass]="getMethodBadgeClass(ep.method)">{{ ep.method }}</span>
-                </td>
-                <td><code>{{ ep.path }}</code></td>
-                <td>{{ ep.purpose }}</td>
-                <td><code>{{ ep.permission }}</code></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
+    <section class="voie-card">
+      <header class="voie-card-header">
+        <h3 class="voie-card-title">Hợp đồng REST API ({{ endpoints.length }} endpoints)</h3>
+      </header>
 
-    <div class="whs-card">
-      <div class="whs-card__header">
-        <h3>Phạm vi chức năng trong Module</h3>
+      <div *ngIf="endpoints.length === 0" class="voie-empty-state">
+        <p>Chưa có endpoint nào được khai báo.</p>
       </div>
-      <div class="whs-card__body">
-        <div class="scaffold-feature-list">
-          <div class="scaffold-feature-item" *ngFor="let item of features">
+
+      <div class="table-responsive" *ngIf="endpoints.length > 0">
+        <table class="whs-table">
+          <thead>
+            <tr>
+              <th>Method</th>
+              <th>Endpoint</th>
+              <th>Chức năng</th>
+              <th>Quyền</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let ep of endpoints">
+              <td>
+                <span class="badge" [ngClass]="getMethodBadgeClass(ep.method)">{{ ep.method }}</span>
+              </td>
+              <td><code>{{ ep.path }}</code></td>
+              <td>{{ ep.purpose }}</td>
+              <td><code>{{ ep.permission }}</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="voie-card">
+      <header class="voie-card-header">
+        <h3 class="voie-card-title">Phạm vi chức năng trong Module</h3>
+      </header>
+
+      <div class="voie-card-body">
+        <div *ngIf="features.length === 0" class="voie-empty-state">
+          <p>Chưa có hạng mục chức năng nào.</p>
+        </div>
+
+        <div class="scaffold-feature-list" *ngIf="features.length > 0">
+          <article class="scaffold-feature-item" *ngFor="let item of features">
             <div class="scaffold-feature-head">
               <strong>{{ item.title }}</strong>
-              <span class="badge badge-draft">{{ item.phase }}</span>
+              <span class="badge" [ngClass]="getStatusBadgeClass(item.phase)">{{ item.phase }}</span>
             </div>
             <p>{{ item.description }}</p>
-          </div>
+          </article>
         </div>
       </div>
-    </div>
+    </section>
   </div>
 </div>

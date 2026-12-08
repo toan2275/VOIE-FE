@@ -34,6 +34,24 @@ export class ModuleScaffoldComponent {
 
   @Output() testConnection = new EventEmitter<void>();
 
+  get pingState(): 'idle' | 'loading' | 'success' | 'error' {
+    if (this.pingLoading) {
+      return 'loading';
+    }
+    if (!this.pingResult?.trim()) {
+      return 'idle';
+    }
+    const lower = this.pingResult.toLowerCase();
+    const looksLikeError =
+      lower.includes('không ') ||
+      lower.includes('lỗi') ||
+      lower.includes('thất bại') ||
+      lower.includes('hết hạn') ||
+      lower.includes('quá nhanh') ||
+      lower.includes('không thể');
+    return looksLikeError ? 'error' : 'success';
+  }
+
   getMethodBadgeClass(method: string): string {
     switch (method) {
       case 'GET':
@@ -46,5 +64,13 @@ export class ModuleScaffoldComponent {
       default:
         return 'badge-danger';
     }
+  }
+
+  getStatusBadgeClass(status: string): string {
+    const normalized = (status || '').toLowerCase();
+    if (normalized.includes('be ready') || normalized.includes('active')) {
+      return 'badge-success';
+    }
+    return 'badge-draft';
   }
 }

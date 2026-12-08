@@ -38,6 +38,7 @@ import { FooterComponent } from './share/layout/footer/footer.component';
 import { HeaderComponent } from './share/layout/header/header.component';
 import { SidebarComponent } from './share/layout/sidebar/sidebar.component';
 import { ModuleScaffoldComponent } from './share/module-scaffold/module-scaffold.component';
+import { ThemeSwitcherComponent } from './share/theme-switcher/theme-switcher.component';
 import { ToastrComponent } from './share/toastr/toastr.component';
 
 @NgModule({
@@ -70,6 +71,7 @@ import { ToastrComponent } from './share/toastr/toastr.component';
     HeaderComponent,
     FooterComponent,
     ModuleScaffoldComponent,
+    ThemeSwitcherComponent,
     ToastrComponent
   ],
   imports: [
