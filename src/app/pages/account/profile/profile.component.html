@@ -1,0 +1,15 @@
+<app-module-scaffold
+  title="Hồ sơ & Quyền tài khoản"
+  subtitle="Thông tin định danh JWT, hồ sơ UserProfile và danh sách quyền RBAC"
+  iconClass="fa-regular fa-id-card"
+  moduleBadge="ACCOUNT PROFILE"
+  backendStatus="Skeleton Ready"
+  controllerRef="AuthController & UserController"
+  serviceRef="AuthService & UserManagementService"
+  entityRef="Account, UserProfile, Permission"
+  [endpoints]="endpoints"
+  [features]="features"
+  [pingLoading]="pingLoading"
+  [pingResult]="pingResult"
+  (testConnection)="onTestConnection()"
+></app-module-scaffold>

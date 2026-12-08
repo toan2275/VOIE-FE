@@ -1,0 +1,76 @@
+.app-shell {
+  display: flex;
+  height: 100vh;
+  background: var(--voie-bg, #f8fafc);
+  color: var(--voie-text, #0f172a);
+  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  overflow: hidden;
+}
+
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--voie-bg, #f8fafc);
+}
+
+.content {
+  flex: 1;
+  padding: 22px 24px 24px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* Auth layout for login/register pages */
+.auth-shell {
+  width: 100%;
+  min-height: 100vh;
+  background: var(--voie-bg, #f8fafc);
+}
+
+/* Mobile sidebar backdrop */
+.mobile-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(2px);
+  z-index: 1050;
+}
+
+.mobile-backdrop.active {
+  display: block;
+}
+
+@media (max-width: 1024px) {
+  .content {
+    padding: 18px;
+  }
+}
+
+@media (max-width: 768px) {
+  .app-shell {
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+  }
+
+  .main {
+    overflow: visible;
+  }
+
+  .content {
+    padding: 14px;
+    overflow: visible;
+  }
+}
+
+@media (max-width: 480px) {
+  .content {
+    padding: 12px;
+  }
+}

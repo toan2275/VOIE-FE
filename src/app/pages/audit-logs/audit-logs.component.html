@@ -1,0 +1,15 @@
+<app-module-scaffold
+  title="Nhật ký Thao tác (Audit Log)"
+  subtitle="Lưu vết mọi thay đổi trên đơn hàng, catalog, bài đăng và phân quyền RBAC"
+  iconClass="fa-solid fa-clipboard-list"
+  moduleBadge="AUDIT TRAIL"
+  backendStatus="Skeleton Ready"
+  controllerRef="AuditLogController (/api/v1/audit-logs)"
+  serviceRef="AuditLogService"
+  entityRef="AuditLog (audit_logs)"
+  [endpoints]="endpoints"
+  [features]="features"
+  [pingLoading]="pingLoading"
+  [pingResult]="pingResult"
+  (testConnection)="onTestConnection()"
+></app-module-scaffold>

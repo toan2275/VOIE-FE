@@ -1,0 +1,15 @@
+<app-module-scaffold
+  title="Kết nối Kênh bán & Webhook"
+  subtitle="Cấu hình Facebook Fanpage, Pancake Webhook và kiểm tra trạng thái tích hợp"
+  iconClass="fa-solid fa-plug"
+  moduleBadge="CHANNEL INTEGRATION"
+  backendStatus="Skeleton Ready"
+  controllerRef="ChannelConfigController & FacebookWebhookController"
+  serviceRef="ChannelConfigService"
+  entityRef="ChannelConfig (channel_configs)"
+  [endpoints]="endpoints"
+  [features]="features"
+  [pingLoading]="pingLoading"
+  [pingResult]="pingResult"
+  (testConnection)="onTestConnection()"
+></app-module-scaffold>

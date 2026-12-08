@@ -1,0 +1,15 @@
+<app-module-scaffold
+  title="Chốt đơn Pancake (Extraction Workbench)"
+  subtitle="Trình trích xuất thực thể hội thoại đa lượt, bằng chứng spans và tạo đơn nháp HITL"
+  iconClass="fa-solid fa-comments-dollar"
+  moduleBadge="EXTRACTION WORKBENCH"
+  backendStatus="Skeleton Ready"
+  controllerRef="ExtractionController (/api/v1/extract, /extract-turns)"
+  serviceRef="ExtractionService"
+  entityRef="ExtractResponse, MultiTurnExtractResponse"
+  [endpoints]="endpoints"
+  [features]="features"
+  [pingLoading]="pingLoading"
+  [pingResult]="pingResult"
+  (testConnection)="onTestConnection()"
+></app-module-scaffold>

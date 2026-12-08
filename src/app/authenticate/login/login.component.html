@@ -1,0 +1,160 @@
+<div class="auth-wrapper">
+  <div class="auth-left">
+    <div class="auth-top-bar">
+      <a class="logo" routerLink="/login">
+        <div class="logo-icon" aria-hidden="true">V</div>
+        <span class="logo-text">VOIE Portal</span>
+      </a>
+      <app-theme-switcher></app-theme-switcher>
+    </div>
+
+    <div class="auth-heading">
+      <h1 class="auth-title">Đăng nhập</h1>
+      <p class="auth-subtitle">
+        Chưa có tài khoản nhân viên?
+        <a routerLink="/register">Đăng ký ngay</a>
+      </p>
+    </div>
+
+    <form [formGroup]="loginForm" (ngSubmit)="onSubmit()">
+      <div *ngIf="errorMessage" class="error-message" role="alert">
+        <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+        <span>{{ errorMessage }}</span>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="username">Tên đăng nhập</label>
+        <input
+          id="username"
+          type="text"
+          class="form-input"
+          formControlName="username"
+          autocomplete="username"
+          placeholder="Nhập tên đăng nhập (vd: admin hoặc staff)"
+          [class.is-invalid]="submitted && username?.invalid"
+        />
+        <div class="error-text" *ngIf="submitted && username?.invalid">
+          <span *ngIf="username?.errors?.['required']">Tên đăng nhập là bắt buộc</span>
+          <span *ngIf="username?.errors?.['minlength']">Tên đăng nhập tối thiểu 3 ký tự</span>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="password">Mật khẩu</label>
+        <div class="form-input-wrapper">
+          <input
+            id="password"
+            class="form-input form-input--password"
+            formControlName="password"
+            autocomplete="current-password"
+            [type]="hidePassword ? 'password' : 'text'"
+            placeholder="••••••••"
+            [class.is-invalid]="submitted && password?.invalid"
+          />
+          <button
+            type="button"
+            class="toggle-password"
+            (click)="togglePassword()"
+            [attr.aria-label]="hidePassword ? 'Hiện mật khẩu' : 'Ẩn mật khẩu'"
+          >
+            <i *ngIf="hidePassword" class="fa-regular fa-eye" aria-hidden="true"></i>
+            <i *ngIf="!hidePassword" class="fa-regular fa-eye-slash" aria-hidden="true"></i>
+          </button>
+        </div>
+
+        <div class="error-text" *ngIf="submitted && password?.invalid">
+          <span *ngIf="password?.errors?.['required']">Mật khẩu là bắt buộc</span>
+          <span *ngIf="password?.errors?.['minlength']">Mật khẩu phải có ít nhất 6 ký tự</span>
+        </div>
+      </div>
+
+      <button class="btn-primary" type="submit" [disabled]="isLoading">
+        <span *ngIf="!isLoading">Đăng nhập</span>
+        <span *ngIf="isLoading" class="btn-loading">
+          <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+          Đang đăng nhập...
+        </span>
+      </button>
+
+      <ng-container *ngIf="enableDemoLogin">
+        <div class="divider">
+          <div class="divider-line"></div>
+          <span>TÀI KHOẢN MẪU (DEV)</span>
+          <div class="divider-line"></div>
+        </div>
+
+        <div class="demo-accounts">
+          <button type="button" class="btn-demo" (click)="fillDemoAccount('admin')">
+            <span class="demo-icon"><i class="fa-solid fa-user-shield" aria-hidden="true"></i></span>
+            <span class="demo-copy">
+              <strong>admin / Admin&#64;123</strong>
+              <span>Toàn quyền hệ thống</span>
+            </span>
+          </button>
+
+          <button type="button" class="btn-demo" (click)="fillDemoAccount('staff')">
+            <span class="demo-icon"><i class="fa-solid fa-headset" aria-hidden="true"></i></span>
+            <span class="demo-copy">
+              <strong>staff / Staff&#64;123</strong>
+              <span>Nhân viên chốt đơn</span>
+            </span>
+          </button>
+        </div>
+      </ng-container>
+    </form>
+  </div>
+
+  <div class="auth-right">
+    <div class="auth-right-inner">
+      <div class="support-top">
+        <a routerLink="/register" class="support-link">Đăng ký tài khoản</a>
+      </div>
+
+      <div class="hero-card">
+        <div class="hero-copy">
+          <h3 class="hero-text-title">Trích xuất đơn hàng tiếng Việt</h3>
+          <p class="hero-text-desc">
+            Gộp hội thoại đa lượt, chuẩn hóa 20 SKU áo Voie và giữ nguyên địa chỉ gốc.
+          </p>
+        </div>
+
+        <div class="hero-preview-box">
+          <div class="preview-chat">
+            "bro ship 2 tee basic black sz M, addr 15 le loi q1"
+          </div>
+          <div class="preview-tags">
+            <span class="p-tag p-item">AT-01</span>
+            <span class="p-tag p-color">Đen</span>
+            <span class="p-tag p-size">Size M</span>
+            <span class="p-tag p-qty">SL: 2</span>
+          </div>
+          <div class="metrics">
+            <span>
+              Micro-F1 (M3)
+              <strong class="tabular-nums">92.86%</strong>
+            </span>
+            <span>
+              False Fill
+              <strong class="tabular-nums">0.00%</strong>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <h2 class="section-title">Hệ thống quản lý &amp; trích xuất đơn hàng</h2>
+        <p class="section-body">
+          Kết nối trực tiếp VOIE-BE với xác thực JWT, phân quyền RBAC và danh mục 7 nhóm áo.
+        </p>
+
+        <div class="feature-tags">
+          <span class="feature-tag">Multi-Turn Chat</span>
+          <span class="feature-tag">M1 Regex</span>
+          <span class="feature-tag">M2 BIO-NER</span>
+          <span class="feature-tag">M3 Hybrid Fuzzy</span>
+          <span class="feature-tag">Evidence Spans</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

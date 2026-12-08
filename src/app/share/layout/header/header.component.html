@@ -1,0 +1,85 @@
+<header class="header">
+  <div class="header-left">
+    <button
+      type="button"
+      class="mobile-menu-btn"
+      (click)="toggleMobileSidebar()"
+      aria-label="Mở menu điều hướng">
+      <i class="fa-solid fa-bars" aria-hidden="true"></i>
+    </button>
+
+    <div class="header-heading">
+      <h1 class="page-title">{{ pageTitle }}</h1>
+      <p class="page-subtitle" *ngIf="pageSubtitle">{{ pageSubtitle }}</p>
+    </div>
+  </div>
+
+  <div class="header-right">
+    <app-theme-switcher></app-theme-switcher>
+
+    <button
+      type="button"
+      class="health-btn"
+      (click)="checkBackendHealth()"
+      [title]="backendOnline === true ? 'VOIE Backend: UP (' + defaultEngine + ')' : (backendOnline === false ? 'VOIE Backend không phản hồi' : 'Đang kiểm tra kết nối...')">
+      <span
+        class="health-dot"
+        [class.is-online]="backendOnline === true"
+        [class.is-offline]="backendOnline === false"
+        *ngIf="backendOnline !== null"
+        aria-hidden="true"></span>
+      <i *ngIf="backendOnline === null" class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+      <span class="health-text">{{ backendOnline === true ? 'Online' : (backendOnline === false ? 'Offline' : '...') }}</span>
+    </button>
+
+    <div class="user-dropdown-container" [class.is-open]="userMenuOpen">
+      <button
+        type="button"
+        class="header-user"
+        (click)="toggleUserMenu()"
+        [attr.aria-expanded]="userMenuOpen"
+        aria-haspopup="menu">
+        <div class="avatar">{{ avatarInitial }}</div>
+        <div class="user-meta">
+          <span class="user-name">{{ username }}</span>
+          <span class="user-role">{{ roleDisplay }}</span>
+        </div>
+        <i class="fa-solid fa-chevron-down chevron-icon" aria-hidden="true"></i>
+      </button>
+
+      <div class="dropdown-menu" role="menu">
+        <div class="dropdown-user-card">
+          <div class="dropdown-avatar">{{ avatarInitial }}</div>
+          <div class="dropdown-user-text">
+            <span class="dropdown-username">{{ username }}</span>
+            <span class="dropdown-role">{{ roleDisplay }}</span>
+          </div>
+        </div>
+
+        <div class="dropdown-divider"></div>
+
+        <button type="button" class="dropdown-item" role="menuitem" (click)="viewProfile()">
+          <i class="fa-regular fa-id-card" aria-hidden="true"></i>
+          <span>Hồ sơ & Quyền</span>
+        </button>
+
+        <button type="button" class="dropdown-item" role="menuitem" (click)="changePassword()">
+          <i class="fa-solid fa-key" aria-hidden="true"></i>
+          <span>Đổi mật khẩu</span>
+        </button>
+
+        <button type="button" class="dropdown-item" role="menuitem" (click)="settings()">
+          <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+          <span>Cài đặt LLM & API</span>
+        </button>
+
+        <div class="dropdown-divider"></div>
+
+        <button type="button" class="dropdown-item logout" role="menuitem" (click)="logout()">
+          <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
+          <span>Đăng xuất</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</header>

@@ -1,0 +1,15 @@
+<app-module-scaffold
+  title="So sánh M1 / M2 / M3"
+  subtitle="Đối chiếu song song kết quả trích xuất và độ trễ giữa ba phương pháp NLP"
+  iconClass="fa-solid fa-code-compare"
+  moduleBadge="MODEL COMPARISON"
+  backendStatus="Skeleton Ready"
+  controllerRef="ExtractionController (/api/v1/compare)"
+  serviceRef="ExtractionService"
+  entityRef="CompareResponse"
+  [endpoints]="endpoints"
+  [features]="features"
+  [pingLoading]="pingLoading"
+  [pingResult]="pingResult"
+  (testConnection)="onTestConnection()"
+></app-module-scaffold>

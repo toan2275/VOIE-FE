@@ -1,0 +1,15 @@
+<app-module-scaffold
+  title="Quản lý Người dùng"
+  subtitle="Danh sách nhân viên chốt đơn, trạng thái tài khoản, hồ sơ cá nhân và phân vai trò"
+  iconClass="fa-solid fa-users-gear"
+  moduleBadge="USER MANAGEMENT"
+  backendStatus="Skeleton Ready"
+  controllerRef="UserController (/api/v1/users)"
+  serviceRef="UserManagementService"
+  entityRef="Account, UserProfile, AccountHasRole"
+  [endpoints]="endpoints"
+  [features]="features"
+  [pingLoading]="pingLoading"
+  [pingResult]="pingResult"
+  (testConnection)="onTestConnection()"
+></app-module-scaffold>

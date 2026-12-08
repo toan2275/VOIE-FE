@@ -1,0 +1,15 @@
+<app-module-scaffold
+  title="Khách hàng (CRM)"
+  subtitle="Danh bạ khách hàng theo số điện thoại, lịch sử đơn hàng và địa chỉ giao mặc định"
+  iconClass="fa-solid fa-address-book"
+  moduleBadge="CUSTOMERS CRM"
+  backendStatus="Skeleton Ready"
+  controllerRef="CustomerController (/api/v1/customers)"
+  serviceRef="CustomerService"
+  entityRef="Customer (customers)"
+  [endpoints]="endpoints"
+  [features]="features"
+  [pingLoading]="pingLoading"
+  [pingResult]="pingResult"
+  (testConnection)="onTestConnection()"
+></app-module-scaffold>

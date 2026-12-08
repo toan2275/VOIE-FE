@@ -1,0 +1,101 @@
+<div class="voie-page">
+  <section class="voie-page-header">
+    <div>
+      <h2 class="voie-page-title">Xin chào, {{ username }}</h2>
+      <p class="voie-page-subtitle">
+        Tổng quan tài khoản và danh sách phân hệ trong hệ thống VOIE.
+      </p>
+    </div>
+
+    <div class="voie-page-actions">
+      <span class="badge badge-indigo">{{ roles.join(', ') || 'USER' }}</span>
+      <button type="button" class="btn btn-outline-danger btn-sm" (click)="onLogout()">
+        <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
+        <span>Đăng xuất</span>
+      </button>
+    </div>
+  </section>
+
+  <div *ngIf="!healthLoading && healthError" class="voie-alert voie-alert--warning" role="status">
+    <div class="voie-alert__content">
+      <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+      <span>Không kết nối được VOIE-BE (<code class="mono-code">/api/v1/health</code>).</span>
+    </div>
+    <button type="button" class="btn btn-outline btn-sm" (click)="loadHealth()">Thử lại</button>
+  </div>
+
+  <!-- Compact real-data metrics -->
+  <section class="voie-stats-grid" *ngIf="healthLoading" aria-label="Đang tải dữ liệu">
+    <div class="voie-stat-card" *ngFor="let i of [1, 2, 3, 4]">
+      <div style="width: 100%;">
+        <div class="voie-skeleton" style="width: 45%; height: 11px; margin-bottom: 10px;"></div>
+        <div class="voie-skeleton" style="width: 65%; height: 22px;"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="voie-stats-grid" *ngIf="!healthLoading">
+    <div class="voie-stat-card">
+      <div>
+        <div class="voie-stat-label">Backend</div>
+        <div class="voie-stat-value">{{ healthError ? 'Offline' : 'Online' }}</div>
+        <div class="voie-stat-meta">{{ healthData?.default_method || 'M3_hybrid_ner_norm' }}</div>
+      </div>
+    </div>
+
+    <div class="voie-stat-card">
+      <div>
+        <div class="voie-stat-label">Sản phẩm</div>
+        <div class="voie-stat-value">{{ healthData?.products_count ?? 0 }}</div>
+        <div class="voie-stat-meta">{{ healthData?.categories_count ?? 0 }} nhóm áo</div>
+      </div>
+    </div>
+
+    <div class="voie-stat-card">
+      <div>
+        <div class="voie-stat-label">LLM Assistant</div>
+        <div class="voie-stat-value dashboard-compact-value">{{ llmSummaryText }}</div>
+        <div class="voie-stat-meta">{{ healthData?.llm?.offline_fallback_available ? 'Fallback sẵn sàng' : 'Chưa cấu hình' }}</div>
+      </div>
+    </div>
+
+    <div class="voie-stat-card">
+      <div>
+        <div class="voie-stat-label">Quyền RBAC</div>
+        <div class="voie-stat-value">{{ permissions.length }}</div>
+        <div class="voie-stat-meta">{{ roles.join(', ') || 'USER' }}</div>
+      </div>
+    </div>
+  </section>
+
+  <div *ngIf="visibleNavSections.length === 0" class="voie-card">
+    <div class="voie-empty-state">
+      <p>Tài khoản chưa có quyền truy cập phân hệ nào.</p>
+    </div>
+  </div>
+
+  <div class="dashboard-sections" *ngIf="visibleNavSections.length > 0">
+    <section class="voie-card" *ngFor="let section of visibleNavSections">
+      <header class="voie-card-header">
+        <h3 class="voie-card-title">{{ section.title }}</h3>
+      </header>
+
+      <div class="voie-card-body">
+        <div class="module-links-grid">
+          <a
+            *ngFor="let item of section.items"
+            [routerLink]="item.route"
+            class="module-link-card">
+            <span class="module-link-icon" aria-hidden="true">
+              <i [class]="item.iconClass"></i>
+            </span>
+            <div class="module-link-info">
+              <strong>{{ item.label }}</strong>
+              <small class="mono-code">{{ item.route }}</small>
+            </div>
+          </a>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>

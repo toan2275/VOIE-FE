@@ -1,0 +1,4 @@
+window.__VOIE_ENV__ = {
+  API_URL: '${VOIE_API_URL}',
+  ENABLE_DEMO_LOGIN: '${VOIE_ENABLE_DEMO_LOGIN}'
+};

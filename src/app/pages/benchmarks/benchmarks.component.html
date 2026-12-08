@@ -1,0 +1,15 @@
+<app-module-scaffold
+  title="Bảng điểm Thực nghiệm"
+  subtitle="Tổng hợp kết quả đánh giá độ chính xác các phương pháp trích xuất M1, M2, M3"
+  iconClass="fa-solid fa-chart-bar"
+  moduleBadge="BENCHMARKS & EVAL"
+  backendStatus="Skeleton Ready"
+  controllerRef="ReferenceDataController (/api/v1/benchmarks)"
+  serviceRef="ReferenceDataService"
+  entityRef="BenchmarkReportResponse"
+  [endpoints]="endpoints"
+  [features]="features"
+  [pingLoading]="pingLoading"
+  [pingResult]="pingResult"
+  (testConnection)="onTestConnection()"
+></app-module-scaffold>

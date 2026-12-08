@@ -1,0 +1,15 @@
+<app-module-scaffold
+  title="Catalog áo Voie"
+  subtitle="Quản lý danh mục nhóm áo, mã SKU chuẩn, bảng màu sắc và kích cỡ"
+  iconClass="fa-solid fa-shirt"
+  moduleBadge="CATALOG MANAGEMENT"
+  backendStatus="Skeleton Ready"
+  controllerRef="CatalogController (/api/v1/catalog)"
+  serviceRef="CatalogService"
+  entityRef="Category, Product, CatalogColor, CatalogSize"
+  [endpoints]="endpoints"
+  [features]="features"
+  [pingLoading]="pingLoading"
+  [pingResult]="pingResult"
+  (testConnection)="onTestConnection()"
+></app-module-scaffold>

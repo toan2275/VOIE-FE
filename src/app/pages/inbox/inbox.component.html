@@ -1,0 +1,15 @@
+<app-module-scaffold
+  title="Hộp thư Hội thoại Đa kênh"
+  subtitle="Lưu trữ phiên hội thoại khách hàng vào DB, phân công CSKH và liên kết đơn nháp"
+  iconClass="fa-solid fa-inbox"
+  moduleBadge="OMNICHANNEL INBOX"
+  backendStatus="Skeleton Ready"
+  controllerRef="ConversationController (/api/v1/conversations-inbox)"
+  serviceRef="ConversationInboxService"
+  entityRef="ConversationSession, ConversationMessage"
+  [endpoints]="endpoints"
+  [features]="features"
+  [pingLoading]="pingLoading"
+  [pingResult]="pingResult"
+  (testConnection)="onTestConnection()"
+></app-module-scaffold>
