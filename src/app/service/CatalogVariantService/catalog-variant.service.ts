@@ -21,4 +21,8 @@ export class CatalogVariantService {
   upsertVariant(request: UpsertVariantRequest): Observable<ApiResponse<ProductVariantResponse>> {
     return this.http.post<ApiResponse<ProductVariantResponse>>(this.apiUrl, request);
   }
+
+  deleteVariant(id: string): Observable<ApiResponse<void>> {
+    return this.http.delete<ApiResponse<void>>(`${this.apiUrl}/${encodeURIComponent(id)}`);
+  }
 }

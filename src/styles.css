@@ -133,6 +133,16 @@ pre,
   background-color: var(--voie-soft-danger-bg, #fef2f2);
 }
 
+.btn-outline-warning {
+  background-color: var(--voie-surface, #ffffff);
+  border-color: var(--voie-soft-warning-border, #fde68a);
+  color: var(--voie-soft-warning-text, #d97706);
+}
+
+.btn-outline-warning:hover:not(:disabled) {
+  background-color: var(--voie-soft-warning-bg, #fffbeb);
+}
+
 /* ========== UNIFIED FORM CONTROLS ========== */
 .form-label {
   display: block;

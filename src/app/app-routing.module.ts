@@ -146,7 +146,7 @@ const routes: Routes = [
     canActivate: [AuthGuard],
     data: {
       title: 'Catalog áo Voie',
-      subtitle: 'Khung module danh mục nhóm áo, SKU, màu & size',
+      subtitle: 'Quản lý nhóm áo, mã SKU, từ đồng nghĩa, màu sắc & kích cỡ',
       permissions: ['PERM_CATALOG_READ']
     }
   },
@@ -156,7 +156,7 @@ const routes: Routes = [
     canActivate: [AuthGuard],
     data: {
       title: 'Biến thể, Giá & Tồn kho',
-      subtitle: 'Khung module quản lý giá & tồn kho SKU × Màu × Size',
+      subtitle: 'Quản lý biến thể SKU × Màu chuẩn × Size chuẩn, giá bán & tồn kho',
       permissions: ['PERM_CATALOG_READ']
     }
   },

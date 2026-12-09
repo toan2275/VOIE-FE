@@ -1,15 +1,395 @@
-<app-module-scaffold
-  title="Biến thể, Giá & Tồn kho Catalog"
-  subtitle="Mở rộng Catalog Voie với giá niêm yết, ảnh mẫu và tồn kho chi tiết theo SKU × Màu × Size"
-  iconClass="fa-solid fa-boxes-stacked"
-  moduleBadge="CATALOG VARIANTS"
-  backendStatus="Skeleton Ready"
-  controllerRef="CatalogVariantController (/api/v1/catalog/variants)"
-  serviceRef="CatalogVariantService"
-  entityRef="ProductVariant (product_variants)"
-  [endpoints]="endpoints"
-  [features]="features"
-  [pingLoading]="pingLoading"
-  [pingResult]="pingResult"
-  (testConnection)="onTestConnection()"
-></app-module-scaffold>
+<div class="voie-page">
+  <!-- Header -->
+  <section class="voie-page-header">
+    <div>
+      <h2 class="voie-page-title">
+        <i class="fa-solid fa-boxes-stacked variants-title-icon" aria-hidden="true"></i>
+        Biến thể, Giá bán & Tồn kho
+      </h2>
+      <p class="voie-page-subtitle">
+        Khai báo tổ hợp SKU × Màu chuẩn × Size chuẩn để kiểm tra tồn kho và tính giá tự động khi chốt đơn.
+      </p>
+    </div>
+
+    <div class="voie-page-actions">
+      <button type="button" class="btn btn-secondary btn-sm" (click)="reloadCurrentVariants()" [disabled]="loadingCatalog || loadingVariants">
+        <i class="fa-solid fa-rotate" [class.fa-spin]="loadingCatalog || loadingVariants" aria-hidden="true"></i>
+        <span>Làm mới</span>
+      </button>
+
+      <button
+        *appHasAnyPermission="['PERM_CATALOG_UPDATE']"
+        type="button"
+        class="btn btn-primary btn-sm"
+        [disabled]="!selectedSku"
+        (click)="openCreateVariantModal()">
+        <i class="fa-solid fa-plus" aria-hidden="true"></i>
+        <span>Thêm biến thể</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- Page-level Error Banner -->
+  <div *ngIf="pageErrorMessage" class="voie-alert voie-alert--error" role="alert">
+    <div class="voie-alert__content">
+      <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+      <div>
+        <strong>{{ pageErrorTitle }}</strong>
+        <p class="alert-detail-text">{{ pageErrorMessage }}</p>
+      </div>
+    </div>
+    <button type="button" class="btn btn-outline btn-sm" (click)="reloadCurrentVariants()">Thử lại</button>
+  </div>
+
+  <!-- Master-Detail Layout -->
+  <div class="variants-layout">
+    <!-- Left Panel: SKU Selector -->
+    <aside class="voie-card sku-sidebar">
+      <div class="voie-card-header">
+        <div>
+          <h3 class="voie-card-title">Chọn sản phẩm ({{ products.length }})</h3>
+          <p class="voie-card-subtitle">Bấm vào mã SKU để xem biến thể</p>
+        </div>
+      </div>
+
+      <div class="sku-search-box">
+        <i class="fa-solid fa-magnifying-glass search-icon" aria-hidden="true"></i>
+        <input
+          type="text"
+          class="form-control search-input"
+          placeholder="Lọc mã SKU hoặc tên áo..."
+          [(ngModel)]="skuSearch" />
+      </div>
+
+      <div *ngIf="loadingCatalog" class="voie-empty-state">
+        <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+        <span>Đang tải danh mục...</span>
+      </div>
+
+      <div *ngIf="!loadingCatalog" class="sku-list">
+        <button
+          type="button"
+          class="sku-list-item"
+          *ngFor="let product of filteredProducts"
+          [class.is-selected]="product.sku === selectedSku"
+          (click)="selectSku(product.sku)">
+          <div class="sku-item-top">
+            <code class="sku-badge">{{ product.sku }}</code>
+            <span class="sku-cat">{{ product.category_code }}</span>
+          </div>
+          <div class="sku-item-name">{{ product.name }}</div>
+        </button>
+
+        <div *ngIf="filteredProducts.length === 0" class="sku-empty-msg">
+          Không tìm thấy mã SKU nào khớp.
+        </div>
+      </div>
+    </aside>
+
+    <!-- Right Panel: Variants Detail -->
+    <div class="variants-main">
+      <!-- Selected Product Summary + Stats -->
+      <section class="voie-stats-grid">
+        <div class="voie-stat-card">
+          <div>
+            <div class="voie-stat-label">Sản phẩm đang chọn</div>
+            <div class="voie-stat-value">{{ selectedSku || '—' }}</div>
+            <div class="voie-stat-meta">{{ selectedProduct?.name || 'Chọn 1 SKU bên trái' }}</div>
+          </div>
+        </div>
+
+        <div class="voie-stat-card">
+          <div>
+            <div class="voie-stat-label">Số biến thể</div>
+            <div class="voie-stat-value">{{ variants.length }}</div>
+            <div class="voie-stat-meta">Khung giá: {{ priceRangeLabel }}</div>
+          </div>
+        </div>
+
+        <div class="voie-stat-card">
+          <div>
+            <div class="voie-stat-label">Tổng tồn kho</div>
+            <div class="voie-stat-value">{{ totalStock }}</div>
+            <div class="voie-stat-meta">Cộng dồn các biến thể</div>
+          </div>
+        </div>
+
+        <div class="voie-stat-card">
+          <div>
+            <div class="voie-stat-label">Cảnh báo kho</div>
+            <div class="voie-stat-value">{{ outOfStockCount }}</div>
+            <div class="voie-stat-meta">Hết hàng · {{ lowStockCount }} sắp hết (≤ 5)</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Variants Table -->
+      <section class="voie-card">
+        <div class="voie-card-header">
+          <div>
+            <h3 class="voie-card-title">
+              Danh sách biến thể của <code>{{ selectedSku || '—' }}</code>
+            </h3>
+            <p class="voie-card-subtitle">
+              Mỗi tổ hợp (SKU × Màu chuẩn × Size chuẩn) là duy nhất; không cho dùng màu/size mơ hồ.
+            </p>
+          </div>
+        </div>
+
+        <div *ngIf="loadingVariants" class="voie-empty-state">
+          <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+          <span>Đang tải danh sách biến thể...</span>
+        </div>
+
+        <div *ngIf="!loadingVariants && variants.length === 0" class="voie-empty-state">
+          <i class="fa-solid fa-cubes-stacked empty-icon" aria-hidden="true"></i>
+          <p>Mã <strong>{{ selectedSku }}</strong> hiện chưa có biến thể nào trong cơ sở dữ liệu.</p>
+          <button
+            *appHasAnyPermission="['PERM_CATALOG_UPDATE']"
+            type="button"
+            class="btn btn-primary btn-sm empty-cta"
+            (click)="openCreateVariantModal()">
+            <i class="fa-solid fa-plus" aria-hidden="true"></i>
+            <span>Tạo biến thể đầu tiên</span>
+          </button>
+        </div>
+
+        <div *ngIf="!loadingVariants && variants.length > 0" class="table-responsive">
+          <table class="voie-table">
+            <thead>
+              <tr>
+                <th>Mã biến thể (Variant SKU)</th>
+                <th>Màu sắc</th>
+                <th>Kích cỡ</th>
+                <th class="text-right">Giá bán</th>
+                <th class="text-right">Tồn kho</th>
+                <th>Trạng thái</th>
+                <th *appHasAnyPermission="['PERM_CATALOG_UPDATE']" class="col-actions">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let variant of variants">
+                <td><code class="variant-sku">{{ variant.variant_sku }}</code></td>
+                <td>{{ getColorDisplay(variant.color_code) }}</td>
+                <td><span class="badge badge-indigo">{{ variant.size_code }}</span></td>
+                <td class="text-right tabular-nums price-cell">{{ formatVnd(variant.price_vnd) }}</td>
+                <td class="text-right tabular-nums">
+                  <strong class="stock-number">{{ variant.stock_quantity }}</strong>
+                  <span class="badge stock-badge" [ngClass]="getStockBadgeClass(variant.stock_quantity)">
+                    {{ getStockStatusText(variant.stock_quantity) }}
+                  </span>
+                </td>
+                <td>
+                  <span class="badge" [ngClass]="variant.active ? 'badge-success' : 'badge-draft'">
+                    {{ variant.active ? 'Đang bán' : 'Tạm ngưng' }}
+                  </span>
+                </td>
+                <td *appHasAnyPermission="['PERM_CATALOG_UPDATE']" class="col-actions">
+                  <div class="row-actions">
+                    <button type="button" class="btn btn-outline-warning btn-sm" (click)="openEditVariantModal(variant)">
+                      <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                      <span>Sửa</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      class="btn btn-outline-danger btn-sm"
+                      (click)="openDeleteVariantModal(variant)"
+                      title="Xóa biến thể sản phẩm này">
+                      <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                      <span>Xóa</span>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: CREATE / EDIT VARIANT -->
+<div *ngIf="variantModalOpen" class="modal-backdrop" (click)="closeVariantModal()">
+  <div class="modal-dialog" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <div>
+        <h3 class="modal-title">
+          {{ editingVariantSku ? 'Cập nhật biến thể ' + editingVariantSku : 'Thêm biến thể cho ' + selectedSku }}
+        </h3>
+        <p class="modal-subtitle">
+          Chỉ hiển thị {{ canonicalColors.length }} màu chuẩn và {{ canonicalSizes.length }} size chuẩn (loại trừ nhóm mơ hồ).
+        </p>
+      </div>
+      <button type="button" class="modal-close-btn" (click)="closeVariantModal()" aria-label="Đóng">
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      </button>
+    </div>
+
+    <form [formGroup]="variantForm" (ngSubmit)="submitVariant()" class="modal-body">
+      <!-- Clear Business / Validation Error Banner -->
+      <div *ngIf="formErrorMessage" class="voie-alert voie-alert--error" role="alert">
+        <div class="voie-alert__content">
+          <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+          <div>
+            <strong>{{ formErrorTitle }}</strong>
+            <p class="alert-detail-text">{{ formErrorMessage }}</p>
+            <ul *ngIf="formFieldErrors.length > 1" class="error-field-list">
+              <li *ngFor="let fe of formFieldErrors">{{ fe.message }}</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label" for="var-color">Màu chuẩn <span class="req">*</span></label>
+          <select
+            id="var-color"
+            class="form-control"
+            formControlName="color_code"
+            (change)="onColorOrSizeChange()"
+            [class.is-invalid]="variantForm.get('color_code')?.invalid && variantForm.get('color_code')?.touched">
+            <option value="">-- Chọn màu chuẩn --</option>
+            <option *ngFor="let c of canonicalColors" [value]="c.code">
+              {{ c.name }} ({{ c.code }})
+            </option>
+          </select>
+          <span class="text-danger" *ngIf="variantForm.get('color_code')?.hasError('required') && variantForm.get('color_code')?.touched">
+            Vui lòng chọn màu chuẩn.
+          </span>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="var-size">Size chuẩn <span class="req">*</span></label>
+          <select
+            id="var-size"
+            class="form-control"
+            formControlName="size_code"
+            (change)="onColorOrSizeChange()"
+            [class.is-invalid]="variantForm.get('size_code')?.invalid && variantForm.get('size_code')?.touched">
+            <option value="">-- Chọn size chuẩn --</option>
+            <option *ngFor="let s of canonicalSizes" [value]="s.code">
+              {{ s.code }}
+            </option>
+          </select>
+          <span class="text-danger" *ngIf="variantForm.get('size_code')?.hasError('required') && variantForm.get('size_code')?.touched">
+            Vui lòng chọn size chuẩn.
+          </span>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="var-sku">Mã biến thể (Variant SKU)</label>
+        <input
+          id="var-sku"
+          type="text"
+          class="form-control readonly-sku-input"
+          formControlName="variant_sku"
+          readonly />
+      </div>
+
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label" for="var-price">Giá bán (VNĐ) <span class="req">*</span></label>
+          <input
+            id="var-price"
+            type="number"
+            min="0"
+            step="1000"
+            class="form-control"
+            formControlName="price_vnd"
+            [class.is-invalid]="variantForm.get('price_vnd')?.invalid && variantForm.get('price_vnd')?.touched" />
+          <span class="text-danger" *ngIf="variantForm.get('price_vnd')?.invalid && variantForm.get('price_vnd')?.touched">
+            Giá bán phải là số lớn hơn hoặc bằng 0.
+          </span>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="var-stock">Số lượng tồn kho <span class="req">*</span></label>
+          <input
+            id="var-stock"
+            type="number"
+            min="0"
+            step="1"
+            class="form-control"
+            formControlName="stock_quantity"
+            [class.is-invalid]="variantForm.get('stock_quantity')?.invalid && variantForm.get('stock_quantity')?.touched" />
+          <span class="text-danger" *ngIf="variantForm.get('stock_quantity')?.invalid && variantForm.get('stock_quantity')?.touched">
+            Tồn kho phải là số nguyên lớn hơn hoặc bằng 0.
+          </span>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="var-image">Link ảnh sản phẩm (không bắt buộc)</label>
+        <input
+          id="var-image"
+          type="text"
+          class="form-control"
+          formControlName="image_url"
+          placeholder="https://..." />
+      </div>
+
+      <div class="form-group">
+        <label class="checkbox-label">
+          <input type="checkbox" formControlName="active" />
+          <span>Đang mở bán biến thể này</span>
+        </label>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" (click)="closeVariantModal()" [disabled]="savingVariant">
+          Hủy
+        </button>
+        <button type="submit" class="btn btn-primary" [disabled]="savingVariant">
+          <i class="fa-solid" [ngClass]="savingVariant ? 'fa-spinner fa-spin' : 'fa-floppy-disk'" aria-hidden="true"></i>
+          <span>{{ savingVariant ? 'Đang lưu...' : 'Lưu biến thể' }}</span>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL: CONFIRM DELETE VARIANT -->
+<div *ngIf="deleteModalOpen" class="modal-backdrop" (click)="closeDeleteVariantModal()">
+  <div class="modal-dialog modal-dialog--sm" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <div>
+        <h3 class="modal-title">Xác nhận xóa biến thể</h3>
+        <p class="modal-subtitle">Thao tác sẽ xóa biến thể khỏi danh sách tồn kho của mã {{ selectedSku }}.</p>
+      </div>
+      <button type="button" class="modal-close-btn" (click)="closeDeleteVariantModal()" aria-label="Đóng">
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <div *ngIf="deleteErrorMessage" class="voie-alert voie-alert--error" role="alert">
+        <div class="voie-alert__content">
+          <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+          <div>
+            <strong>{{ deleteErrorTitle }}</strong>
+            <p class="alert-detail-text">{{ deleteErrorMessage }}</p>
+          </div>
+        </div>
+      </div>
+
+      <p class="confirm-message">
+        Bạn có chắc chắn muốn xóa biến thể <strong>{{ deletingVariantTarget?.variant_sku }}</strong>
+        ({{ getColorDisplay(deletingVariantTarget?.color_code || '') }} · Size {{ deletingVariantTarget?.size_code }})?
+      </p>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" (click)="closeDeleteVariantModal()" [disabled]="deletingVariant">
+          Hủy
+        </button>
+        <button type="button" class="btn btn-danger" (click)="confirmDeleteVariant()" [disabled]="deletingVariant">
+          <i class="fa-solid" [ngClass]="deletingVariant ? 'fa-spinner fa-spin' : 'fa-trash'" aria-hidden="true"></i>
+          <span>{{ deletingVariant ? 'Đang xóa...' : 'Xóa biến thể' }}</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
