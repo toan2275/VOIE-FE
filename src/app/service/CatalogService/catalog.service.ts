@@ -34,7 +34,8 @@ export class CatalogService {
     categoryCode?: string,
     keyword?: string,
     page: number = 0,
-    size: number = 20
+    size: number = 20,
+    active?: boolean | null
   ): Observable<ApiResponse<PageResponse<ProductResponse>>> {
     let params = new HttpParams()
       .set('page', page.toString())
@@ -46,12 +47,20 @@ export class CatalogService {
     if (keyword && keyword.trim()) {
       params = params.set('keyword', keyword.trim());
     }
+    if (active !== null && active !== undefined) {
+      params = params.set('active', String(active));
+    }
 
     return this.http.get<ApiResponse<PageResponse<ProductResponse>>>(`${this.apiUrl}/products`, { params });
   }
 
   getProductBySku(sku: string): Observable<ApiResponse<ProductResponse>> {
     return this.http.get<ApiResponse<ProductResponse>>(`${this.apiUrl}/products/${encodeURIComponent(sku)}`);
+  }
+
+  getNextProductSku(categoryCode: string): Observable<ApiResponse<string>> {
+    const params = new HttpParams().set('categoryCode', categoryCode);
+    return this.http.get<ApiResponse<string>>(`${this.apiUrl}/products/next-sku`, { params });
   }
 
   upsertProduct(request: UpsertProductRequest): Observable<ApiResponse<CatalogOverviewResponse>> {
@@ -67,5 +76,26 @@ export class CatalogService {
 
   upsertColor(request: UpsertColorRequest): Observable<ApiResponse<CatalogOverviewResponse>> {
     return this.http.post<ApiResponse<CatalogOverviewResponse>>(`${this.apiUrl}/colors`, request);
+  }
+
+  deleteProductBySku(sku: string): Observable<ApiResponse<CatalogOverviewResponse>> {
+    return this.http.delete<ApiResponse<CatalogOverviewResponse>>(
+      `${this.apiUrl}/products/${encodeURIComponent(sku)}`
+    );
+  }
+
+  updateProductStatus(sku: string, active: boolean): Observable<ApiResponse<CatalogOverviewResponse>> {
+    const params = new HttpParams().set('active', String(active));
+    return this.http.patch<ApiResponse<CatalogOverviewResponse>>(
+      `${this.apiUrl}/products/${encodeURIComponent(sku)}/status`,
+      {},
+      { params }
+    );
+  }
+
+  deleteColorByCode(code: string): Observable<ApiResponse<CatalogOverviewResponse>> {
+    return this.http.delete<ApiResponse<CatalogOverviewResponse>>(
+      `${this.apiUrl}/colors/${encodeURIComponent(code)}`
+    );
   }
 }

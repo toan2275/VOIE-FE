@@ -52,12 +52,6 @@ export const SIDEBAR_NAV_SECTIONS: SidebarNavSection[] = [
         requiredPermissions: ['PERM_ORDER_EXTRACT']
       },
       {
-        label: 'Trợ lý LLM & CSKH',
-        route: '/llm-assistant',
-        iconClass: 'fa-solid fa-wand-magic-sparkles',
-        requiredPermissions: ['PERM_ORDER_EXTRACT']
-      },
-      {
         label: 'Dữ liệu HITL AI',
         route: '/hitl-feedback',
         iconClass: 'fa-solid fa-database',
@@ -132,8 +126,7 @@ export const SIDEBAR_NAV_SECTIONS: SidebarNavSection[] = [
     title: 'Tài khoản',
     items: [
       { label: 'Hồ sơ & Quyền', route: '/account/profile', iconClass: 'fa-regular fa-id-card' },
-      { label: 'Đổi mật khẩu', route: '/account/change-password', iconClass: 'fa-solid fa-key' },
-      { label: 'Cài đặt LLM & API', route: '/account/settings', iconClass: 'fa-solid fa-sliders' }
+      { label: 'Đổi mật khẩu', route: '/account/change-password', iconClass: 'fa-solid fa-key' }
     ]
   }
 ];
