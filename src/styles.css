@@ -143,6 +143,34 @@ pre,
   background-color: var(--voie-soft-warning-bg, #fffbeb);
 }
 
+.btn-outline-success {
+  background-color: var(--voie-surface, #ffffff);
+  border-color: var(--voie-soft-success-border, #a7f3d0);
+  color: var(--voie-soft-success-text, #047857);
+}
+
+.btn-outline-success:hover:not(:disabled) {
+  background-color: var(--voie-soft-success-bg, #ecfdf5);
+}
+
+.btn-danger {
+  background-color: var(--danger-600, #dc2626);
+  color: #ffffff;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background-color: #b91c1c;
+}
+
+.btn-success {
+  background-color: var(--success-600, #059669);
+  color: #ffffff;
+}
+
+.btn-success:hover:not(:disabled) {
+  background-color: #047857;
+}
+
 /* ========== UNIFIED FORM CONTROLS ========== */
 .form-label {
   display: block;

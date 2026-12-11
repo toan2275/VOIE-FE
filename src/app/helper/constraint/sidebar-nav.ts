@@ -92,7 +92,7 @@ export const SIDEBAR_NAV_SECTIONS: SidebarNavSection[] = [
         requiredPermissions: ['PERM_CATALOG_READ']
       },
       {
-        label: 'Biến thể, Giá & Tồn kho',
+        label: 'Phân loại, Giá & Tồn kho',
         route: '/catalog-variants',
         iconClass: 'fa-solid fa-boxes-stacked',
         requiredPermissions: ['PERM_CATALOG_READ']

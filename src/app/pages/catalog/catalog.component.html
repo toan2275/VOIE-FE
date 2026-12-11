@@ -37,17 +37,13 @@
     </div>
   </section>
 
-  <!-- Page-level Error Alert -->
-  <div *ngIf="pageErrorMessage" class="voie-alert voie-alert--error" role="alert">
-    <div class="voie-alert__content">
-      <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
-      <div>
-        <strong>{{ pageErrorTitle }}</strong>
-        <p class="alert-detail-text">{{ pageErrorMessage }}</p>
-      </div>
-    </div>
-    <button type="button" class="btn btn-outline btn-sm" (click)="reloadAll()">Thử lại</button>
-  </div>
+  <!-- Page-level Error -->
+  <app-error-banner
+    [title]="pageError.title"
+    [message]="pageError.message"
+    [showRetry]="true"
+    (retry)="reloadAll()">
+  </app-error-banner>
 
   <!-- KPI Stats -->
   <section class="voie-stats-grid">
@@ -91,42 +87,22 @@
   <!-- Tabs + Content Card -->
   <section class="voie-card">
     <div class="catalog-tabs" role="tablist">
-      <button
-        type="button"
-        role="tab"
-        class="catalog-tab"
-        [class.is-active]="activeTab === 'products'"
-        (click)="setTab('products')">
+      <button type="button" role="tab" class="catalog-tab" [class.is-active]="activeTab === 'products'" (click)="setTab('products')">
         <i class="fa-solid fa-shirt" aria-hidden="true"></i>
         <span>Sản phẩm SKU ({{ allProductsCount }})</span>
       </button>
 
-      <button
-        type="button"
-        role="tab"
-        class="catalog-tab"
-        [class.is-active]="activeTab === 'categories'"
-        (click)="setTab('categories')">
+      <button type="button" role="tab" class="catalog-tab" [class.is-active]="activeTab === 'categories'" (click)="setTab('categories')">
         <i class="fa-solid fa-layer-group" aria-hidden="true"></i>
         <span>Nhóm áo ({{ categories.length }})</span>
       </button>
 
-      <button
-        type="button"
-        role="tab"
-        class="catalog-tab"
-        [class.is-active]="activeTab === 'colors'"
-        (click)="setTab('colors')">
+      <button type="button" role="tab" class="catalog-tab" [class.is-active]="activeTab === 'colors'" (click)="setTab('colors')">
         <i class="fa-solid fa-palette" aria-hidden="true"></i>
         <span>Màu sắc ({{ colors.length }})</span>
       </button>
 
-      <button
-        type="button"
-        role="tab"
-        class="catalog-tab"
-        [class.is-active]="activeTab === 'sizes'"
-        (click)="setTab('sizes')">
+      <button type="button" role="tab" class="catalog-tab" [class.is-active]="activeTab === 'sizes'" (click)="setTab('sizes')">
         <i class="fa-solid fa-ruler" aria-hidden="true"></i>
         <span>Kích cỡ ({{ sizes.length }})</span>
       </button>
@@ -145,30 +121,20 @@
             (ngModelChange)="onSearchInput($event)" />
         </div>
 
-        <select
-          class="form-control toolbar-select"
-          [ngModel]="selectedCategoryCode"
-          (ngModelChange)="onCategoryFilterChange($event)">
+        <select class="form-control toolbar-select" [ngModel]="selectedCategoryCode" (ngModelChange)="onCategoryFilterChange($event)">
           <option value="">Tất cả nhóm áo ({{ categories.length }})</option>
           <option *ngFor="let cat of categories" [value]="cat.category_code">
             {{ cat.category_code }} — {{ cat.category_name }}
           </option>
         </select>
 
-        <select
-          class="form-control toolbar-status-select"
-          [ngModel]="selectedStatus"
-          (ngModelChange)="onStatusFilterChange($event)">
+        <select class="form-control toolbar-status-select" [ngModel]="selectedStatus" (ngModelChange)="onStatusFilterChange($event)">
           <option value="">Tất cả trạng thái</option>
           <option value="true">Đang kinh doanh</option>
           <option value="false">Ngừng kinh doanh</option>
         </select>
 
-        <button
-          *ngIf="searchKeyword || selectedCategoryCode || selectedStatus"
-          type="button"
-          class="btn btn-secondary btn-sm"
-          (click)="clearFilters()">
+        <button *ngIf="searchKeyword || selectedCategoryCode || selectedStatus" type="button" class="btn btn-secondary btn-sm" (click)="clearFilters()">
           <i class="fa-solid fa-xmark" aria-hidden="true"></i>
           <span>Xóa lọc</span>
         </button>
@@ -188,31 +154,43 @@
         <table class="voie-table">
           <thead>
             <tr>
-              <th>SKU</th>
-              <th>Nhóm áo</th>
+              <th class="col-center">SKU</th>
+              <th class="col-center">Nhóm áo</th>
               <th>Tên sản phẩm</th>
-              <th>Trạng thái</th>
-              <th>Từ đồng nghĩa (Aliases)</th>
+              <th class="col-center">Trạng thái</th>
+              <th class="col-center">Từ đồng nghĩa (Aliases)</th>
               <th class="col-actions">Thao tác</th>
             </tr>
           </thead>
           <tbody>
             <tr *ngFor="let product of products" [class.row-inactive]="!product.active">
-              <td><code class="sku-code">{{ product.sku }}</code></td>
-              <td>
+              <td class="col-center"><code class="sku-code">{{ product.sku }}</code></td>
+              <td class="col-center">
                 <span class="badge badge-indigo">{{ product.category_code }}</span>
                 <div class="cell-sub">{{ product.category_name }}</div>
               </td>
-              <td>
-                <strong class="product-name">{{ product.name }}</strong>
+              <td><strong class="product-name">{{ product.name }}</strong></td>
+              <td class="col-center">
+                <button
+                  *ngIf="canUpdateCatalog; else readOnlyStatus"
+                  type="button"
+                  class="status-toggle-pill"
+                  [class.is-active]="product.active"
+                  [class.is-inactive]="!product.active"
+                  (click)="openToggleProductStatusModal(product)"
+                  [title]="product.active ? 'Bấm để chuyển sang ngừng kinh doanh' : 'Bấm để mở kinh doanh lại'">
+                  <span class="status-dot" aria-hidden="true"></span>
+                  <span>{{ product.active ? 'Đang kinh doanh' : 'Ngừng kinh doanh' }}</span>
+                  <i class="fa-solid fa-repeat status-toggle-icon" aria-hidden="true"></i>
+                </button>
+                <ng-template #readOnlyStatus>
+                  <span class="badge" [ngClass]="product.active ? 'badge-success' : 'badge-danger'">
+                    {{ product.active ? 'Đang kinh doanh' : 'Ngừng kinh doanh' }}
+                  </span>
+                </ng-template>
               </td>
-              <td>
-                <span class="badge" [ngClass]="product.active ? 'badge-success' : 'badge-danger'">
-                  {{ product.active ? 'Đang kinh doanh' : 'Ngừng kinh doanh' }}
-                </span>
-              </td>
-              <td>
-                <div class="alias-chip-list">
+              <td class="col-center">
+                <div class="alias-chip-list alias-chip-list--center">
                   <span class="alias-chip" *ngFor="let alias of product.aliases">{{ alias }}</span>
                   <span class="text-muted-sm" *ngIf="!product.aliases?.length">Chưa có từ đồng nghĩa</span>
                 </div>
@@ -223,9 +201,9 @@
                     type="button"
                     class="btn btn-outline btn-sm"
                     (click)="openVariants(product.sku)"
-                    title="Xem biến thể giá & tồn kho của SKU này">
+                    title="Xem phân loại giá & tồn kho của SKU này">
                     <i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i>
-                    <span>Biến thể</span>
+                    <span>Phân loại</span>
                   </button>
 
                   <button
@@ -236,17 +214,6 @@
                     title="Sửa thông tin sản phẩm & aliases">
                     <i class="fa-solid fa-pen" aria-hidden="true"></i>
                     <span>Sửa</span>
-                  </button>
-
-                  <button
-                    *appHasAnyPermission="['PERM_CATALOG_UPDATE']"
-                    type="button"
-                    class="btn btn-sm"
-                    [ngClass]="product.active ? 'btn-outline-danger' : 'btn-outline-success'"
-                    (click)="openToggleProductStatusModal(product)"
-                    [title]="product.active ? 'Chuyển sản phẩm sang ngừng kinh doanh' : 'Mở kinh doanh lại sản phẩm này'">
-                    <i class="fa-solid" [ngClass]="product.active ? 'fa-ban' : 'fa-circle-check'" aria-hidden="true"></i>
-                    <span>{{ product.active ? 'Ngừng kinh doanh' : 'Kinh doanh' }}</span>
                   </button>
                 </div>
               </td>
@@ -261,20 +228,8 @@
           (Trang {{ currentPage + 1 }} / {{ totalPages }})
         </span>
         <div class="pagination-controls" *ngIf="totalPages > 1">
-          <button
-            type="button"
-            class="btn btn-secondary btn-sm"
-            [disabled]="currentPage === 0"
-            (click)="goToPage(currentPage - 1)">
-            Trước
-          </button>
-          <button
-            type="button"
-            class="btn btn-secondary btn-sm"
-            [disabled]="currentPage + 1 >= totalPages"
-            (click)="goToPage(currentPage + 1)">
-            Sau
-          </button>
+          <button type="button" class="btn btn-secondary btn-sm" [disabled]="currentPage === 0" (click)="goToPage(currentPage - 1)">Trước</button>
+          <button type="button" class="btn btn-secondary btn-sm" [disabled]="currentPage + 1 >= totalPages" (click)="goToPage(currentPage + 1)">Sau</button>
         </div>
       </div>
     </div>
@@ -285,17 +240,17 @@
         <table class="voie-table">
           <thead>
             <tr>
-              <th>Mã nhóm</th>
+              <th class="col-center">Mã nhóm</th>
               <th>Tên nhóm áo</th>
-              <th>Từ đồng nghĩa nhận diện AI</th>
+              <th class="col-center">Từ đồng nghĩa nhận diện AI</th>
             </tr>
           </thead>
           <tbody>
             <tr *ngFor="let cat of categories">
-              <td><code>{{ cat.category_code }}</code></td>
+              <td class="col-center"><code class="sku-code">{{ cat.category_code }}</code></td>
               <td><strong>{{ cat.category_name }}</strong></td>
-              <td>
-                <div class="alias-chip-list">
+              <td class="col-center">
+                <div class="alias-chip-list alias-chip-list--center">
                   <span class="alias-chip" *ngFor="let alias of cat.aliases">{{ alias }}</span>
                 </div>
               </td>
@@ -310,7 +265,7 @@
       <div class="tab-helper-note">
         <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
         <span>
-          <strong>{{ canonicalColorCount }} màu chuẩn</strong> dùng để tạo biến thể tồn kho;
+          <strong>{{ canonicalColorCount }} màu chuẩn</strong> dùng để tạo phân loại tồn kho;
           <strong>{{ ambiguousColorCount }} nhóm màu mơ hồ</strong> dùng để AI phát hiện và sinh câu hỏi CSKH.
         </span>
       </div>
@@ -319,27 +274,27 @@
         <table class="voie-table">
           <thead>
             <tr>
-              <th>Mã màu</th>
+              <th class="col-center">Mã màu</th>
               <th>Tên màu</th>
-              <th>Phân loại</th>
-              <th>Từ đồng nghĩa / Lý do mơ hồ</th>
+              <th class="col-center">Phân loại</th>
+              <th class="col-center">Từ đồng nghĩa / Lý do mơ hồ</th>
               <th *appHasAnyPermission="['PERM_CATALOG_UPDATE']" class="col-actions">Thao tác</th>
             </tr>
           </thead>
           <tbody>
             <tr *ngFor="let color of colors">
-              <td><code>{{ color.code }}</code></td>
+              <td class="col-center"><code class="sku-code">{{ color.code }}</code></td>
               <td><strong>{{ color.name }}</strong></td>
-              <td>
+              <td class="col-center">
                 <span class="badge" [ngClass]="color.ambiguous ? 'badge-warning' : 'badge-success'">
                   {{ color.ambiguous ? 'Mơ hồ (Hỏi lại khách)' : 'Màu chuẩn (Tồn kho)' }}
                 </span>
               </td>
-              <td>
-                <div class="alias-chip-list">
+              <td class="col-center">
+                <div class="alias-chip-list alias-chip-list--center">
                   <span class="alias-chip" *ngFor="let alias of color.aliases">{{ alias }}</span>
                 </div>
-                <p *ngIf="color.ambiguous && color.reason" class="ambiguous-reason">
+                <p *ngIf="color.ambiguous && color.reason" class="ambiguous-reason ambiguous-reason--center">
                   <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
                   {{ color.reason }}
                 </p>
@@ -355,7 +310,7 @@
                     type="button"
                     class="btn btn-outline-danger btn-sm"
                     (click)="openDeleteColorModal(color)"
-                    title="Xóa màu sắc (bị chặn nếu đang có biến thể sử dụng)">
+                    title="Xóa màu sắc (bị chặn nếu đang có phân loại sử dụng)">
                     <i class="fa-solid fa-trash" aria-hidden="true"></i>
                     <span>Xóa</span>
                   </button>
@@ -372,7 +327,7 @@
       <div class="tab-helper-note">
         <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
         <span>
-          <strong>{{ canonicalSizeCount }} size chuẩn</strong> (S, M, L, XL, XXL, FREESIZE) dùng cho biến thể tồn kho;
+          <strong>{{ canonicalSizeCount }} size chuẩn</strong> (S, M, L, XL, XXL, FREESIZE) dùng cho phân loại tồn kho;
           <strong>{{ ambiguousSizeCount }} size mơ hồ</strong> để AI gợi ý hỏi chiều cao/cân nặng khách hàng.
         </span>
       </div>
@@ -381,24 +336,24 @@
         <table class="voie-table">
           <thead>
             <tr>
-              <th>Mã Size</th>
-              <th>Phân loại</th>
-              <th>Từ đồng nghĩa / Lý do mơ hồ</th>
+              <th class="col-center">Mã Size</th>
+              <th class="col-center">Phân loại</th>
+              <th class="col-center">Từ đồng nghĩa / Lý do mơ hồ</th>
             </tr>
           </thead>
           <tbody>
             <tr *ngFor="let size of sizes">
-              <td><code>{{ size.code }}</code></td>
-              <td>
+              <td class="col-center"><code class="sku-code">{{ size.code }}</code></td>
+              <td class="col-center">
                 <span class="badge" [ngClass]="size.ambiguous ? 'badge-warning' : 'badge-success'">
                   {{ size.ambiguous ? 'Mơ hồ (Hỏi lại khách)' : 'Size chuẩn (Tồn kho)' }}
                 </span>
               </td>
-              <td>
-                <div class="alias-chip-list">
+              <td class="col-center">
+                <div class="alias-chip-list alias-chip-list--center">
                   <span class="alias-chip" *ngFor="let alias of size.aliases">{{ alias }}</span>
                 </div>
-                <p *ngIf="size.ambiguous && size.reason" class="ambiguous-reason">
+                <p *ngIf="size.ambiguous && size.reason" class="ambiguous-reason ambiguous-reason--center">
                   <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
                   {{ size.reason }}
                 </p>
@@ -412,337 +367,260 @@
 </div>
 
 <!-- MODAL: CREATE / EDIT PRODUCT -->
-<div *ngIf="productModalOpen" class="modal-backdrop" (click)="closeProductModal()">
-  <div class="modal-dialog" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
-    <div class="modal-header">
-      <div>
-        <h3 class="modal-title">
-          {{ editingProductSku ? 'Cập nhật sản phẩm ' + editingProductSku : 'Thêm sản phẩm SKU mới' }}
-        </h3>
-        <p class="modal-subtitle">Mã SKU tự động sinh theo nhóm áo (khóa chỉ xem, không ghi đè sản phẩm ngừng bán).</p>
-      </div>
-      <button type="button" class="modal-close-btn" (click)="closeProductModal()" aria-label="Đóng">
-        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
-      </button>
-    </div>
+<app-modal-dialog
+  [open]="productModalOpen"
+  [title]="editingProductSku ? 'Cập nhật sản phẩm ' + editingProductSku : 'Thêm sản phẩm SKU mới'"
+  subtitle="Mã SKU tự động sinh theo nhóm áo (khóa chỉ xem, không ghi đè sản phẩm ngừng bán)."
+  (closed)="closeProductModal()">
+  <form [formGroup]="productForm" (ngSubmit)="submitProduct()" class="modal-body">
+    <app-error-banner
+      [title]="productFormError.title"
+      [message]="productFormError.message"
+      [fieldErrors]="productFormError.fieldErrors">
+    </app-error-banner>
 
-    <form [formGroup]="productForm" (ngSubmit)="submitProduct()" class="modal-body">
-      <div *ngIf="productFormErrorMessage" class="voie-alert voie-alert--error" role="alert">
-        <div class="voie-alert__content">
-          <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
-          <div>
-            <strong>{{ productFormErrorTitle }}</strong>
-            <p class="alert-detail-text">{{ productFormErrorMessage }}</p>
-            <ul *ngIf="productFieldErrors.length > 1" class="error-field-list">
-              <li *ngFor="let fe of productFieldErrors">{{ fe.message }}</li>
-            </ul>
-          </div>
-        </div>
-      </div>
-
-      <div class="form-row-2">
-        <div class="form-group">
-          <label class="form-label" for="prod-category">Nhóm áo <span class="req">*</span></label>
-          <select
-            id="prod-category"
-            class="form-control"
-            formControlName="category_id"
-            (change)="onProductCategoryChange(productForm.get('category_id')?.value)"
-            [class.is-invalid]="productForm.get('category_id')?.invalid && productForm.get('category_id')?.touched">
-            <option value="">-- Chọn nhóm áo --</option>
-            <option *ngFor="let cat of categories" [value]="cat.category_code">
-              {{ cat.category_code }} — {{ cat.category_name }}
-            </option>
-          </select>
-          <span class="text-danger" *ngIf="productForm.get('category_id')?.hasError('required') && productForm.get('category_id')?.touched">
-            Vui lòng chọn nhóm sản phẩm.
-          </span>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label" for="prod-sku">Mã SKU</label>
-          <input
-            id="prod-sku"
-            type="text"
-            class="form-control readonly-sku-input"
-            formControlName="sku"
-            readonly />
-        </div>
-      </div>
-
+    <div class="form-row-2">
       <div class="form-group">
-        <label class="form-label" for="prod-name">Tên sản phẩm <span class="req">*</span></label>
-        <input
-          id="prod-name"
-          type="text"
+        <label class="form-label" for="prod-category">Nhóm áo <span class="req">*</span></label>
+        <select
+          id="prod-category"
           class="form-control"
-          formControlName="name"
-          placeholder="VD: Áo thun cổ tròn cotton 2 chiều"
-          [class.is-invalid]="productForm.get('name')?.invalid && productForm.get('name')?.touched" />
-        <span class="text-danger" *ngIf="productForm.get('name')?.hasError('required') && productForm.get('name')?.touched">
-          Vui lòng nhập tên sản phẩm.
+          formControlName="category_id"
+          (change)="onProductCategoryChange(productForm.get('category_id')?.value)"
+          [class.is-invalid]="productForm.get('category_id')?.invalid && productForm.get('category_id')?.touched">
+          <option value="">-- Chọn nhóm áo --</option>
+          <option *ngFor="let cat of categories" [value]="cat.category_code">
+            {{ cat.category_code }} — {{ cat.category_name }}
+          </option>
+        </select>
+        <span class="text-danger" *ngIf="productForm.get('category_id')?.hasError('required') && productForm.get('category_id')?.touched">
+          Vui lòng chọn nhóm sản phẩm.
         </span>
       </div>
 
       <div class="form-group">
-        <label class="form-label" for="prod-alias-input">Từ đồng nghĩa khách hay gọi</label>
+        <label class="form-label" for="prod-sku">Mã SKU</label>
+        <input id="prod-sku" type="text" class="form-control readonly-sku-input" formControlName="sku" readonly />
+      </div>
+    </div>
 
-        <div class="selected-aliases-box" *ngIf="selectedProductAliases.length > 0">
-          <span class="selected-alias-chip" *ngFor="let alias of selectedProductAliases">
+    <div class="form-group">
+      <label class="form-label" for="prod-name">Tên sản phẩm <span class="req">*</span></label>
+      <input
+        id="prod-name"
+        type="text"
+        class="form-control"
+        formControlName="name"
+        placeholder="VD: Áo thun cổ tròn cotton 2 chiều"
+        [class.is-invalid]="productForm.get('name')?.invalid && productForm.get('name')?.touched" />
+      <span class="text-danger" *ngIf="productForm.get('name')?.hasError('required') && productForm.get('name')?.touched">
+        Vui lòng nhập tên sản phẩm.
+      </span>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="prod-alias-input">Từ đồng nghĩa khách hay gọi</label>
+
+      <div class="selected-aliases-box" *ngIf="selectedProductAliases.length > 0">
+        <span class="selected-alias-chip" *ngFor="let alias of selectedProductAliases">
+          <span>{{ alias }}</span>
+          <button type="button" class="chip-remove-btn" (click)="removeSelectedAlias(alias)" [attr.aria-label]="'Bỏ ' + alias">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
+        </span>
+      </div>
+
+      <div class="alias-input-row">
+        <input
+          id="prod-alias-input"
+          type="text"
+          class="form-control"
+          [(ngModel)]="customAliasInput"
+          [ngModelOptions]="{ standalone: true }"
+          (keydown)="onAliasKeydown($event)"
+          placeholder="Nhập từ đồng nghĩa mới rồi nhấn Enter hoặc bấm Thêm..." />
+        <button type="button" class="btn btn-outline btn-sm" (click)="addCustomAliases()">
+          <i class="fa-solid fa-plus" aria-hidden="true"></i>
+          <span>Thêm</span>
+        </button>
+      </div>
+
+      <div class="suggested-aliases-panel" *ngIf="suggestedCategoryAliases.length > 0">
+        <div class="suggested-aliases-title">Có sẵn theo nhóm áo (bấm để chọn / bỏ chọn):</div>
+        <div class="suggested-aliases-list">
+          <button
+            type="button"
+            class="suggested-alias-chip"
+            *ngFor="let alias of suggestedCategoryAliases"
+            [class.is-selected]="isAliasSelected(alias)"
+            (click)="toggleSuggestedAlias(alias)">
+            <i class="fa-solid" [ngClass]="isAliasSelected(alias) ? 'fa-check' : 'fa-plus'" aria-hidden="true"></i>
             <span>{{ alias }}</span>
-            <button
-              type="button"
-              class="chip-remove-btn"
-              (click)="removeSelectedAlias(alias)"
-              [attr.aria-label]="'Bỏ ' + alias">
-              <i class="fa-solid fa-xmark" aria-hidden="true"></i>
-            </button>
-          </span>
-        </div>
-
-        <div class="alias-input-row">
-          <input
-            id="prod-alias-input"
-            type="text"
-            class="form-control"
-            [(ngModel)]="customAliasInput"
-            [ngModelOptions]="{ standalone: true }"
-            (keydown)="onAliasKeydown($event)"
-            placeholder="Nhập từ đồng nghĩa mới rồi nhấn Enter hoặc bấm Thêm..." />
-          <button type="button" class="btn btn-outline btn-sm" (click)="addCustomAliases()">
-            <i class="fa-solid fa-plus" aria-hidden="true"></i>
-            <span>Thêm</span>
           </button>
         </div>
-
-        <div class="suggested-aliases-panel" *ngIf="suggestedCategoryAliases.length > 0">
-          <div class="suggested-aliases-title">Có sẵn theo nhóm áo (bấm để chọn / bỏ chọn):</div>
-          <div class="suggested-aliases-list">
-            <button
-              type="button"
-              class="suggested-alias-chip"
-              *ngFor="let alias of suggestedCategoryAliases"
-              [class.is-selected]="isAliasSelected(alias)"
-              (click)="toggleSuggestedAlias(alias)">
-              <i
-                class="fa-solid"
-                [ngClass]="isAliasSelected(alias) ? 'fa-check' : 'fa-plus'"
-                aria-hidden="true"></i>
-              <span>{{ alias }}</span>
-            </button>
-          </div>
-        </div>
       </div>
+    </div>
 
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" (click)="closeProductModal()" [disabled]="savingProduct">
-          Hủy
-        </button>
-        <button type="submit" class="btn btn-primary" [disabled]="savingProduct">
-          <i class="fa-solid" [ngClass]="savingProduct ? 'fa-spinner fa-spin' : 'fa-floppy-disk'" aria-hidden="true"></i>
-          <span>{{ savingProduct ? 'Đang lưu...' : 'Lưu sản phẩm' }}</span>
-        </button>
-      </div>
-    </form>
-  </div>
-</div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" (click)="closeProductModal()" [disabled]="savingProduct">Hủy</button>
+      <button type="submit" class="btn btn-primary" [disabled]="savingProduct">
+        <i class="fa-solid" [ngClass]="savingProduct ? 'fa-spinner fa-spin' : 'fa-floppy-disk'" aria-hidden="true"></i>
+        <span>{{ savingProduct ? 'Đang lưu...' : 'Lưu sản phẩm' }}</span>
+      </button>
+    </div>
+  </form>
+</app-modal-dialog>
 
 <!-- MODAL: CREATE / EDIT COLOR -->
-<div *ngIf="colorModalOpen" class="modal-backdrop" (click)="closeColorModal()">
-  <div class="modal-dialog" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
-    <div class="modal-header">
-      <div>
-        <h3 class="modal-title">
-          {{ editingColorCode ? 'Cập nhật màu ' + editingColorCode : 'Thêm màu sắc vào Catalog' }}
-        </h3>
-        <p class="modal-subtitle">Màu chuẩn dùng cho biến thể tồn kho; màu mơ hồ dùng cho câu hỏi CSKH.</p>
+<app-modal-dialog
+  [open]="colorModalOpen"
+  [title]="editingColorCode ? 'Cập nhật màu ' + editingColorCode : 'Thêm màu sắc vào Catalog'"
+  subtitle="Màu chuẩn dùng cho phân loại tồn kho; màu mơ hồ dùng cho câu hỏi CSKH."
+  (closed)="closeColorModal()">
+  <form [formGroup]="colorForm" (ngSubmit)="submitColor()" class="modal-body">
+    <app-error-banner
+      [title]="colorFormError.title"
+      [message]="colorFormError.message"
+      [fieldErrors]="colorFormError.fieldErrors">
+    </app-error-banner>
+
+    <div class="form-row-2">
+      <div class="form-group">
+        <label class="form-label" for="color-code">Mã màu <span class="req">*</span></label>
+        <input
+          id="color-code"
+          type="text"
+          class="form-control"
+          formControlName="code"
+          placeholder="VD: CREAM hoặc AMBIGUOUS_BLUE"
+          [class.is-invalid]="colorForm.get('code')?.invalid && colorForm.get('code')?.touched" />
+        <span class="text-danger" *ngIf="colorForm.get('code')?.hasError('required') && colorForm.get('code')?.touched">
+          Vui lòng nhập mã màu.
+        </span>
       </div>
-      <button type="button" class="modal-close-btn" (click)="closeColorModal()" aria-label="Đóng">
-        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
-      </button>
+
+      <div class="form-group">
+        <label class="form-label" for="color-name">Tên màu hiển thị <span class="req">*</span></label>
+        <input
+          id="color-name"
+          type="text"
+          class="form-control"
+          formControlName="name"
+          placeholder="VD: Kem sữa"
+          [class.is-invalid]="colorForm.get('name')?.invalid && colorForm.get('name')?.touched" />
+        <span class="text-danger" *ngIf="colorForm.get('name')?.hasError('required') && colorForm.get('name')?.touched">
+          Vui lòng nhập tên màu.
+        </span>
+      </div>
     </div>
 
-    <form [formGroup]="colorForm" (ngSubmit)="submitColor()" class="modal-body">
-      <div *ngIf="colorFormErrorMessage" class="voie-alert voie-alert--error" role="alert">
-        <div class="voie-alert__content">
-          <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
-          <div>
-            <strong>{{ colorFormErrorTitle }}</strong>
-            <p class="alert-detail-text">{{ colorFormErrorMessage }}</p>
-          </div>
-        </div>
-      </div>
+    <div class="form-group">
+      <label class="form-label" for="color-aliases">Từ đồng nghĩa (cách nhau bằng dấu phẩy)</label>
+      <input id="color-aliases" type="text" class="form-control" formControlName="aliasesText" placeholder="VD: màu kem, kem sữa, trắng sữa" />
+    </div>
 
-      <div class="form-row-2">
-        <div class="form-group">
-          <label class="form-label" for="color-code">Mã màu <span class="req">*</span></label>
-          <input
-            id="color-code"
-            type="text"
-            class="form-control"
-            formControlName="code"
-            placeholder="VD: CREAM hoặc AMBIGUOUS_BLUE"
-            [class.is-invalid]="colorForm.get('code')?.invalid && colorForm.get('code')?.touched" />
-          <span class="text-danger" *ngIf="colorForm.get('code')?.hasError('required') && colorForm.get('code')?.touched">
-            Vui lòng nhập mã màu.
-          </span>
-        </div>
+    <div class="form-group">
+      <label class="checkbox-label">
+        <input type="checkbox" formControlName="ambiguous" />
+        <span>Đánh dấu là nhóm màu mơ hồ (không dùng cho phân loại tồn kho)</span>
+      </label>
+    </div>
 
-        <div class="form-group">
-          <label class="form-label" for="color-name">Tên màu hiển thị <span class="req">*</span></label>
-          <input
-            id="color-name"
-            type="text"
-            class="form-control"
-            formControlName="name"
-            placeholder="VD: Kem sữa"
-            [class.is-invalid]="colorForm.get('name')?.invalid && colorForm.get('name')?.touched" />
-          <span class="text-danger" *ngIf="colorForm.get('name')?.hasError('required') && colorForm.get('name')?.touched">
-            Vui lòng nhập tên màu.
-          </span>
-        </div>
-      </div>
+    <div class="form-group" *ngIf="colorForm.get('ambiguous')?.value">
+      <label class="form-label" for="color-reason">Lý do mơ hồ <span class="req">*</span></label>
+      <input
+        id="color-reason"
+        type="text"
+        class="form-control"
+        formControlName="reason"
+        placeholder="VD: Chưa rõ xanh navy, xanh dương hay xanh rêu" />
+    </div>
 
-      <div class="form-group">
-        <label class="form-label" for="color-aliases">Từ đồng nghĩa (cách nhau bằng dấu phẩy)</label>
-        <input
-          id="color-aliases"
-          type="text"
-          class="form-control"
-          formControlName="aliasesText"
-          placeholder="VD: màu kem, kem sữa, trắng sữa" />
-      </div>
-
-      <div class="form-group">
-        <label class="checkbox-label">
-          <input type="checkbox" formControlName="ambiguous" />
-          <span>Đánh dấu là nhóm màu mơ hồ (không dùng cho biến thể tồn kho)</span>
-        </label>
-      </div>
-
-      <div class="form-group" *ngIf="colorForm.get('ambiguous')?.value">
-        <label class="form-label" for="color-reason">Lý do mơ hồ <span class="req">*</span></label>
-        <input
-          id="color-reason"
-          type="text"
-          class="form-control"
-          formControlName="reason"
-          placeholder="VD: Chưa rõ xanh navy, xanh dương hay xanh rêu" />
-      </div>
-
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" (click)="closeColorModal()" [disabled]="savingColor">
-          Hủy
-        </button>
-        <button type="submit" class="btn btn-primary" [disabled]="savingColor">
-          <i class="fa-solid" [ngClass]="savingColor ? 'fa-spinner fa-spin' : 'fa-floppy-disk'" aria-hidden="true"></i>
-          <span>{{ savingColor ? 'Đang lưu...' : 'Lưu màu sắc' }}</span>
-        </button>
-      </div>
-    </form>
-  </div>
-</div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" (click)="closeColorModal()" [disabled]="savingColor">Hủy</button>
+      <button type="submit" class="btn btn-primary" [disabled]="savingColor">
+        <i class="fa-solid" [ngClass]="savingColor ? 'fa-spinner fa-spin' : 'fa-floppy-disk'" aria-hidden="true"></i>
+        <span>{{ savingColor ? 'Đang lưu...' : 'Lưu màu sắc' }}</span>
+      </button>
+    </div>
+  </form>
+</app-modal-dialog>
 
 <!-- MODAL: CONFIRM STATUS / DELETE -->
-<div *ngIf="deleteModalOpen" class="modal-backdrop" (click)="closeDeleteModal()">
-  <div class="modal-dialog modal-dialog--sm" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
-    <div class="modal-header">
-      <div>
-        <h3 class="modal-title">
-          {{
-            deleteTargetType === 'product-pause'
-              ? 'Xác nhận ngừng kinh doanh sản phẩm'
-              : deleteTargetType === 'product-activate'
-                ? 'Xác nhận mở kinh doanh lại sản phẩm'
-                : 'Xác nhận xóa màu sắc'
-          }}
-        </h3>
-        <p class="modal-subtitle">Thao tác sẽ được cập nhật trực tiếp vào cơ sở dữ liệu MySQL.</p>
+<app-modal-dialog
+  [open]="confirmModalOpen"
+  size="sm"
+  [title]="confirmModalTitle"
+  subtitle="Thao tác sẽ được cập nhật trực tiếp vào cơ sở dữ liệu MySQL."
+  (closed)="closeConfirmModal()">
+  <div class="modal-body">
+    <app-error-banner [title]="confirmError.title" [message]="confirmError.message"></app-error-banner>
+
+    <p class="confirm-message">
+      Bạn có chắc chắn muốn
+      {{
+        confirmTargetType === 'product-pause'
+          ? 'chuyển sang ngừng kinh doanh sản phẩm'
+          : confirmTargetType === 'product-activate'
+            ? 'mở kinh doanh lại sản phẩm'
+            : 'xóa màu sắc'
+      }}
+      <strong>{{ confirmTargetLabel }}</strong>?
+    </p>
+
+    <div class="voie-alert voie-alert--warning" *ngIf="confirmTargetType === 'product-pause'">
+      <div class="voie-alert__content">
+        <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+        <span>Sản phẩm và các phân loại liên quan sẽ tạm ngưng bán (bạn có thể bấm vào trạng thái <strong>Ngừng kinh doanh</strong> để mở lại bất cứ lúc nào).</span>
       </div>
-      <button type="button" class="modal-close-btn" (click)="closeDeleteModal()" aria-label="Đóng">
-        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+    </div>
+
+    <div class="voie-alert voie-alert--success" *ngIf="confirmTargetType === 'product-activate'">
+      <div class="voie-alert__content">
+        <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+        <span>Sản phẩm và các phân loại liên quan sẽ được mở bán trở lại trong danh mục Catalog.</span>
+      </div>
+    </div>
+
+    <div class="voie-alert voie-alert--info" *ngIf="confirmTargetType === 'color'">
+      <div class="voie-alert__content">
+        <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+        <span>Theo BR-1.3, hệ thống sẽ tự động chặn xóa nếu màu này đang được gắn với phân loại sản phẩm.</span>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" (click)="closeConfirmModal()" [disabled]="confirmingAction">Hủy</button>
+      <button
+        type="button"
+        class="btn"
+        [ngClass]="confirmTargetType === 'product-activate' ? 'btn-success' : 'btn-danger'"
+        (click)="confirmAction()"
+        [disabled]="confirmingAction">
+        <i
+          class="fa-solid"
+          [ngClass]="
+            confirmingAction
+              ? 'fa-spinner fa-spin'
+              : confirmTargetType === 'product-activate'
+                ? 'fa-circle-check'
+                : confirmTargetType === 'product-pause'
+                  ? 'fa-ban'
+                  : 'fa-trash'
+          "
+          aria-hidden="true"></i>
+        <span>
+          {{
+            confirmingAction
+              ? 'Đang xử lý...'
+              : confirmTargetType === 'product-pause'
+                ? 'Ngừng kinh doanh'
+                : confirmTargetType === 'product-activate'
+                  ? 'Mở kinh doanh'
+                  : 'Xóa màu'
+          }}
+        </span>
       </button>
     </div>
-
-    <div class="modal-body">
-      <div *ngIf="deleteErrorMessage" class="voie-alert voie-alert--error" role="alert">
-        <div class="voie-alert__content">
-          <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
-          <div>
-            <strong>{{ deleteErrorTitle }}</strong>
-            <p class="alert-detail-text">{{ deleteErrorMessage }}</p>
-          </div>
-        </div>
-      </div>
-
-      <p class="confirm-message">
-        Bạn có chắc chắn muốn
-        {{
-          deleteTargetType === 'product-pause'
-            ? 'chuyển sang ngừng kinh doanh sản phẩm'
-            : deleteTargetType === 'product-activate'
-              ? 'mở kinh doanh lại sản phẩm'
-              : 'xóa màu sắc'
-        }}
-        <strong>{{ deleteTargetLabel }}</strong>?
-      </p>
-
-      <div class="voie-alert voie-alert--warning" *ngIf="deleteTargetType === 'product-pause'">
-        <div class="voie-alert__content">
-          <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
-          <span>Sản phẩm và các biến thể liên quan sẽ tạm ngưng bán (bạn có thể bấm nút <strong>Kinh doanh</strong> để mở lại bất cứ lúc nào).</span>
-        </div>
-      </div>
-
-      <div class="voie-alert voie-alert--success" *ngIf="deleteTargetType === 'product-activate'">
-        <div class="voie-alert__content">
-          <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
-          <span>Sản phẩm và các biến thể liên quan sẽ được mở bán trở lại trong danh mục Catalog.</span>
-        </div>
-      </div>
-
-      <div class="voie-alert voie-alert--info" *ngIf="deleteTargetType === 'color'">
-        <div class="voie-alert__content">
-          <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
-          <span>Theo BR-1.3, hệ thống sẽ tự động chặn xóa nếu màu này đang được gắn với biến thể sản phẩm.</span>
-        </div>
-      </div>
-
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" (click)="closeDeleteModal()" [disabled]="deletingItem">
-          Hủy
-        </button>
-        <button
-          type="button"
-          class="btn"
-          [ngClass]="deleteTargetType === 'product-activate' ? 'btn-success' : 'btn-danger'"
-          (click)="confirmDelete()"
-          [disabled]="deletingItem">
-          <i
-            class="fa-solid"
-            [ngClass]="
-              deletingItem
-                ? 'fa-spinner fa-spin'
-                : deleteTargetType === 'product-activate'
-                  ? 'fa-circle-check'
-                  : deleteTargetType === 'product-pause'
-                    ? 'fa-ban'
-                    : 'fa-trash'
-            "
-            aria-hidden="true"></i>
-          <span>
-            {{
-              deletingItem
-                ? 'Đang xử lý...'
-                : deleteTargetType === 'product-pause'
-                  ? 'Ngừng kinh doanh'
-                  : deleteTargetType === 'product-activate'
-                    ? 'Mở kinh doanh'
-                    : 'Xóa màu'
-            }}
-          </span>
-        </button>
-      </div>
-    </div>
   </div>
-</div>
+</app-modal-dialog>

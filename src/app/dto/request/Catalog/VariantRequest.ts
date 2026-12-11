@@ -7,4 +7,5 @@ export interface UpsertVariantRequest {
   stock_quantity: number;
   image_url?: string;
   active?: boolean;
+  create_only?: boolean;
 }

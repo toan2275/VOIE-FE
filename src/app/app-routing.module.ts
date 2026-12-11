@@ -155,8 +155,8 @@ const routes: Routes = [
     component: CatalogVariantsComponent,
     canActivate: [AuthGuard],
     data: {
-      title: 'Biến thể, Giá & Tồn kho',
-      subtitle: 'Quản lý biến thể SKU × Màu chuẩn × Size chuẩn, giá bán & tồn kho',
+      title: 'Phân loại, Giá & Tồn kho',
+      subtitle: 'Quản lý phân loại SKU × Màu chuẩn × Size chuẩn, giá bán & tồn kho',
       permissions: ['PERM_CATALOG_READ']
     }
   },

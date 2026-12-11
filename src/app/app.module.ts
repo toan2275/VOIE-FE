@@ -34,9 +34,11 @@ import { WorkbenchComponent } from './pages/workbench/workbench.component';
 import { HasAnyPermissionDirective } from './security/directives/has-any-permission.directive';
 import { ErrorInterceptor } from './security/interceptors/error.interceptor';
 import { JwtInterceptor } from './security/interceptors/jwt.interceptor';
+import { ErrorBannerComponent } from './share/error-banner/error-banner.component';
 import { FooterComponent } from './share/layout/footer/footer.component';
 import { HeaderComponent } from './share/layout/header/header.component';
 import { SidebarComponent } from './share/layout/sidebar/sidebar.component';
+import { ModalDialogComponent } from './share/modal-dialog/modal-dialog.component';
 import { ModuleScaffoldComponent } from './share/module-scaffold/module-scaffold.component';
 import { ThemeSwitcherComponent } from './share/theme-switcher/theme-switcher.component';
 import { ToastrComponent } from './share/toastr/toastr.component';
@@ -70,6 +72,8 @@ import { ToastrComponent } from './share/toastr/toastr.component';
     SidebarComponent,
     HeaderComponent,
     FooterComponent,
+    ModalDialogComponent,
+    ErrorBannerComponent,
     ModuleScaffoldComponent,
     ThemeSwitcherComponent,
     ToastrComponent
