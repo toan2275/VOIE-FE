@@ -1,4 +1,28 @@
 import { CategoryResponse, ProductResponse } from '../dto/response/Catalog/CatalogResponse';
+import { FieldError } from '../dto/response/FieldError';
+import { NormalizedApiError } from '../service/SystemService/api-error.service';
+
+export interface UiErrorState {
+  title: string;
+  message: string;
+  fieldErrors: FieldError[];
+}
+
+export function emptyUiError(): UiErrorState {
+  return { title: '', message: '', fieldErrors: [] };
+}
+
+export function toUiError(normalized: NormalizedApiError): UiErrorState {
+  return {
+    title: normalized.title,
+    message: normalized.message,
+    fieldErrors: normalized.fieldErrors
+  };
+}
+
+export function formatVnd(amount: number | null | undefined): string {
+  return new Intl.NumberFormat('vi-VN').format(amount ?? 0) + ' ₫';
+}
 
 /**
  * Pure utility functions shared across Catalog and CatalogVariants modules.

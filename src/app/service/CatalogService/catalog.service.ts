@@ -78,12 +78,6 @@ export class CatalogService {
     return this.http.post<ApiResponse<CatalogOverviewResponse>>(`${this.apiUrl}/colors`, request);
   }
 
-  deleteProductBySku(sku: string): Observable<ApiResponse<CatalogOverviewResponse>> {
-    return this.http.delete<ApiResponse<CatalogOverviewResponse>>(
-      `${this.apiUrl}/products/${encodeURIComponent(sku)}`
-    );
-  }
-
   updateProductStatus(sku: string, active: boolean): Observable<ApiResponse<CatalogOverviewResponse>> {
     const params = new HttpParams().set('active', String(active));
     return this.http.patch<ApiResponse<CatalogOverviewResponse>>(

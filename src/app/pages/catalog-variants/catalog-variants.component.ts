@@ -3,14 +3,17 @@ import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subject, takeUntil } from 'rxjs';
 import { UpsertVariantRequest } from '../../dto/request/Catalog/VariantRequest';
-import {
-  ColorResponse,
-  ProductResponse,
-  SizeResponse
-} from '../../dto/response/Catalog/CatalogResponse';
+import { ColorResponse, ProductResponse, SizeResponse } from '../../dto/response/Catalog/CatalogResponse';
 import { ProductVariantResponse } from '../../dto/response/Catalog/VariantResponse';
-import { FieldError } from '../../dto/response/FieldError';
-import { buildVariantSku, normalizeLookup } from '../../helper/catalog-utils';
+import {
+  UiErrorState,
+  buildVariantSku,
+  emptyUiError,
+  formatVnd,
+  normalizeLookup,
+  toUiError
+} from '../../helper/catalog-utils';
+import { AuthService } from '../../service/AuthService/auth-service.service';
 import { CatalogService } from '../../service/CatalogService/catalog.service';
 import { CatalogVariantService } from '../../service/CatalogVariantService/catalog-variant.service';
 import { ApiErrorService } from '../../service/SystemService/api-error.service';
@@ -22,34 +25,40 @@ import { ToastrService } from '../../service/SystemService/toastr.service';
   styleUrls: ['./catalog-variants.component.css']
 })
 export class CatalogVariantsComponent implements OnInit, OnDestroy {
+  readonly formatCurrency = formatVnd;
+
   loadingCatalog = false;
   loadingVariants = false;
-  pageErrorTitle = '';
-  pageErrorMessage = '';
+  pageError: UiErrorState = emptyUiError();
 
   products: ProductResponse[] = [];
   canonicalColors: ColorResponse[] = [];
   canonicalSizes: SizeResponse[] = [];
   skuSearch = '';
+  canUpdateCatalog = false;
 
   selectedSku = '';
   variants: ProductVariantResponse[] = [];
 
-  // Modal state
+  // Create / Edit modal
   variantModalOpen = false;
   editingVariantSku: string | null = null;
   savingVariant = false;
-  formErrorTitle = '';
-  formErrorMessage = '';
-  formFieldErrors: FieldError[] = [];
+  formError: UiErrorState = emptyUiError();
   variantForm: FormGroup;
 
-  // Delete confirmation modal state
-  deleteModalOpen = false;
-  deletingVariantTarget: ProductVariantResponse | null = null;
-  deletingVariant = false;
-  deleteErrorTitle = '';
-  deleteErrorMessage = '';
+  // Status toggle confirmation modal (soft-delete / reactivate)
+  statusModalOpen = false;
+  statusTargetVariant: ProductVariantResponse | null = null;
+  statusTargetNextActive = false;
+  togglingStatus = false;
+  statusError: UiErrorState = emptyUiError();
+
+  // Paused duplicate confirmation modal
+  pausedDuplicateModalOpen = false;
+  pausedDuplicateTarget: ProductVariantResponse | null = null;
+  pendingCreatePayload: UpsertVariantRequest | null = null;
+  resolvingPausedDuplicate = false;
 
   private colorNameMap = new Map<string, string>();
   private readonly destroy$ = new Subject<void>();
@@ -58,6 +67,7 @@ export class CatalogVariantsComponent implements OnInit, OnDestroy {
     private fb: FormBuilder,
     private route: ActivatedRoute,
     private router: Router,
+    private authService: AuthService,
     private catalogService: CatalogService,
     private variantService: CatalogVariantService,
     private apiError: ApiErrorService,
@@ -75,6 +85,12 @@ export class CatalogVariantsComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.authService.authState$
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(() => {
+        this.canUpdateCatalog = this.authService.hasAnyPermission(['PERM_CATALOG_UPDATE']);
+      });
+
     const requestedSku = this.route.snapshot.queryParamMap.get('sku')?.trim().toUpperCase() || '';
     this.loadCatalogMetadata(requestedSku);
   }
@@ -120,9 +136,7 @@ export class CatalogVariantsComponent implements OnInit, OnDestroy {
     const prices = this.variants.map((v) => v.price_vnd ?? 0);
     const min = Math.min(...prices);
     const max = Math.max(...prices);
-    return min === max
-      ? this.formatVnd(min)
-      : `${this.formatVnd(min)} – ${this.formatVnd(max)}`;
+    return min === max ? formatVnd(min) : `${formatVnd(min)} – ${formatVnd(max)}`;
   }
 
   selectSku(sku: string): void {
@@ -156,35 +170,25 @@ export class CatalogVariantsComponent implements OnInit, OnDestroy {
     if (stock <= 0) {
       return 'badge-danger';
     }
-    if (stock <= 5) {
-      return 'badge-warning';
-    }
-    return 'badge-success';
+    return stock <= 5 ? 'badge-warning' : 'badge-success';
   }
 
   getStockStatusText(stock: number): string {
     if (stock <= 0) {
       return 'Hết hàng';
     }
-    if (stock <= 5) {
-      return 'Sắp hết';
-    }
-    return 'Còn hàng';
+    return stock <= 5 ? 'Sắp hết' : 'Còn hàng';
   }
 
-  formatVnd(amount: number): string {
-    return new Intl.NumberFormat('vi-VN').format(amount ?? 0) + ' ₫';
-  }
-
-  // ─── Modal Handling ────────────────────────────────────────
+  // ─── Create / Edit Modal ───────────────────────────────────
 
   openCreateVariantModal(): void {
     if (!this.selectedSku) {
-      this.toastr.warning('Chưa chọn sản phẩm', 'Vui lòng chọn một mã SKU trước khi tạo biến thể.');
+      this.toastr.warning('Chưa chọn sản phẩm', 'Vui lòng chọn một mã SKU trước khi tạo phân loại.');
       return;
     }
     this.editingVariantSku = null;
-    this.clearFormErrors();
+    this.formError = emptyUiError();
 
     const defaultColor = this.canonicalColors[0]?.code ?? '';
     const defaultSize = this.canonicalSizes[0]?.code ?? '';
@@ -205,7 +209,7 @@ export class CatalogVariantsComponent implements OnInit, OnDestroy {
 
   openEditVariantModal(variant: ProductVariantResponse): void {
     this.editingVariantSku = variant.variant_sku;
-    this.clearFormErrors();
+    this.formError = emptyUiError();
 
     this.variantForm.reset({
       variant_sku: variant.variant_sku,
@@ -221,10 +225,9 @@ export class CatalogVariantsComponent implements OnInit, OnDestroy {
   }
 
   closeVariantModal(): void {
-    if (this.savingVariant) {
-      return;
+    if (!this.savingVariant && !this.resolvingPausedDuplicate) {
+      this.variantModalOpen = false;
     }
-    this.variantModalOpen = false;
   }
 
   onColorOrSizeChange(): void {
@@ -233,20 +236,25 @@ export class CatalogVariantsComponent implements OnInit, OnDestroy {
     }
     const colorCode = this.variantForm.get('color_code')?.value || '';
     const sizeCode = this.variantForm.get('size_code')?.value || '';
-    const suggested = buildVariantSku(this.selectedSku, colorCode, sizeCode);
-    this.variantForm.get('variant_sku')?.setValue(suggested, { emitEvent: false });
+    this.variantForm
+      .get('variant_sku')
+      ?.setValue(buildVariantSku(this.selectedSku, colorCode, sizeCode), { emitEvent: false });
   }
 
   submitVariant(): void {
-    this.clearFormErrors();
+    this.formError = emptyUiError();
     if (this.variantForm.invalid) {
       this.variantForm.markAllAsTouched();
-      this.formErrorTitle = 'Dữ liệu chưa hợp lệ';
-      this.formErrorMessage = 'Vui lòng kiểm tra lại các trường bắt buộc, giá bán và số lượng tồn kho (>= 0).';
+      this.formError = {
+        title: 'Dữ liệu chưa hợp lệ',
+        message: 'Vui lòng kiểm tra lại các trường bắt buộc, giá bán và số lượng tồn kho (>= 0).',
+        fieldErrors: []
+      };
       return;
     }
 
     const raw = this.variantForm.getRawValue();
+    const isCreateMode = !this.editingVariantSku;
     const payload: UpsertVariantRequest = {
       product_sku: this.selectedSku,
       variant_sku: (raw.variant_sku || '').trim().toUpperCase(),
@@ -255,8 +263,25 @@ export class CatalogVariantsComponent implements OnInit, OnDestroy {
       price_vnd: Number(raw.price_vnd),
       stock_quantity: Number(raw.stock_quantity),
       image_url: (raw.image_url || '').trim() || undefined,
-      active: Boolean(raw.active)
+      active: Boolean(raw.active),
+      create_only: isCreateMode
     };
+
+    if (isCreateMode) {
+      const existing = this.findMatchingVariant(payload.color_code, payload.size_code, payload.variant_sku);
+      if (existing) {
+        if (!existing.active) {
+          this.openPausedDuplicatePrompt(existing, payload);
+          return;
+        }
+        this.formError = {
+          title: 'Phân loại đã tồn tại',
+          message: `Phân loại '${existing.variant_sku}' hiện đang mở bán. Vui lòng dùng chức năng Sửa để cập nhật giá hoặc tồn kho.`,
+          fieldErrors: []
+        };
+        return;
+      }
+    }
 
     this.savingVariant = true;
     this.variantService
@@ -268,77 +293,126 @@ export class CatalogVariantsComponent implements OnInit, OnDestroy {
           this.variantModalOpen = false;
           this.loadVariantsForSelectedSku();
           this.toastr.success(
-            'Lưu biến thể thành công',
-            res.message || `Đã lưu biến thể ${payload.variant_sku}.`
+            'Lưu phân loại thành công',
+            res.message || `Đã lưu phân loại ${payload.variant_sku}.`
           );
         },
         error: (err) => {
           this.savingVariant = false;
-          const normalized = this.apiError.normalize(err, 'Không thể lưu biến thể sản phẩm.');
-          this.formErrorTitle = normalized.title;
-          this.formErrorMessage = normalized.message;
-          this.formFieldErrors = normalized.fieldErrors;
+          const normalized = this.apiError.normalize(err, 'Không thể lưu phân loại sản phẩm.');
+          if (isCreateMode && normalized.code === 'VAR_004') {
+            const matched = this.findMatchingVariant(payload.color_code, payload.size_code, payload.variant_sku);
+            this.openPausedDuplicatePrompt(matched ?? this.buildFallbackTarget(payload), payload);
+            return;
+          }
+          this.formError = toUiError(normalized);
           this.toastr.error(normalized.title, normalized.message);
         }
       });
   }
 
-  // ─── Delete Variant Modal ──────────────────────────────────
+  // ─── Paused Duplicate Confirmation Modal ───────────────────
 
-  openDeleteVariantModal(variant: ProductVariantResponse): void {
-    this.deletingVariantTarget = variant;
-    this.deleteErrorTitle = '';
-    this.deleteErrorMessage = '';
-    this.deleteModalOpen = true;
+  closePausedDuplicateModal(): void {
+    if (!this.resolvingPausedDuplicate) {
+      this.pausedDuplicateModalOpen = false;
+      this.pausedDuplicateTarget = null;
+      this.pendingCreatePayload = null;
+    }
   }
 
-  closeDeleteVariantModal(): void {
-    if (this.deletingVariant) {
+  confirmPausedDuplicate(reactivate: boolean): void {
+    if (!this.pendingCreatePayload) {
       return;
     }
-    this.deleteModalOpen = false;
-    this.deletingVariantTarget = null;
-  }
+    const payload: UpsertVariantRequest = {
+      ...this.pendingCreatePayload,
+      active: reactivate,
+      create_only: false
+    };
 
-  confirmDeleteVariant(): void {
-    if (!this.deletingVariantTarget?.id) {
-      return;
-    }
-    const target = this.deletingVariantTarget;
-    this.deletingVariant = true;
-    this.deleteErrorTitle = '';
-    this.deleteErrorMessage = '';
-
+    this.resolvingPausedDuplicate = true;
     this.variantService
-      .deleteVariant(target.id)
+      .upsertVariant(payload)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
-        next: (res) => {
-          this.deletingVariant = false;
-          this.deleteModalOpen = false;
-          this.deletingVariantTarget = null;
+        next: () => {
+          this.resolvingPausedDuplicate = false;
+          this.pausedDuplicateModalOpen = false;
+          this.variantModalOpen = false;
+          this.pausedDuplicateTarget = null;
+          this.pendingCreatePayload = null;
           this.loadVariantsForSelectedSku();
           this.toastr.success(
-            'Đã xóa biến thể',
-            res.message || `Đã xóa biến thể ${target.variant_sku}.`
+            reactivate ? 'Đã mở bán lại phân loại' : 'Đã cập nhật giá & tồn kho',
+            reactivate
+              ? `Phân loại ${payload.variant_sku} đã được mở bán trở lại.`
+              : `Đã cập nhật phân loại ${payload.variant_sku} (vẫn giữ trạng thái tạm ngưng).`
           );
         },
         error: (err) => {
-          this.deletingVariant = false;
-          const normalized = this.apiError.normalize(err, 'Không thể xóa biến thể sản phẩm.');
-          this.deleteErrorTitle = normalized.title;
-          this.deleteErrorMessage = normalized.message;
+          this.resolvingPausedDuplicate = false;
+          const normalized = this.apiError.normalize(err, 'Không thể cập nhật phân loại sản phẩm.');
+          this.pausedDuplicateModalOpen = false;
+          this.formError = toUiError(normalized);
           this.toastr.error(normalized.title, normalized.message);
         }
       });
   }
 
-  // ─── Data Loading ──────────────────────────────────────────
+  // ─── Status Toggle Modal ───────────────────────────────────
+
+  openToggleStatusModal(variant: ProductVariantResponse): void {
+    this.statusTargetVariant = variant;
+    this.statusTargetNextActive = !variant.active;
+    this.statusError = emptyUiError();
+    this.statusModalOpen = true;
+  }
+
+  closeStatusModal(): void {
+    if (!this.togglingStatus) {
+      this.statusModalOpen = false;
+      this.statusTargetVariant = null;
+    }
+  }
+
+  confirmToggleStatus(): void {
+    if (!this.statusTargetVariant?.id) {
+      return;
+    }
+    const target = this.statusTargetVariant;
+    const nextActive = this.statusTargetNextActive;
+    this.togglingStatus = true;
+    this.statusError = emptyUiError();
+
+    this.variantService
+      .updateVariantStatus(target.id, nextActive)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (res) => {
+          this.togglingStatus = false;
+          this.statusModalOpen = false;
+          this.statusTargetVariant = null;
+          this.loadVariantsForSelectedSku();
+          this.toastr.success(
+            nextActive ? 'Đã mở bán lại phân loại' : 'Đã tạm ngưng phân loại',
+            res.message || `Đã cập nhật trạng thái cho ${target.variant_sku}.`
+          );
+        },
+        error: (err) => {
+          this.togglingStatus = false;
+          const normalized = this.apiError.normalize(err, 'Không thể cập nhật trạng thái phân loại.');
+          this.statusError = toUiError(normalized);
+          this.toastr.error(normalized.title, normalized.message);
+        }
+      });
+  }
+
+  // ─── Data Loading & Helpers ────────────────────────────────
 
   private loadCatalogMetadata(initialSku: string): void {
     this.loadingCatalog = true;
-    this.pageErrorTitle = '';
-    this.pageErrorMessage = '';
+    this.pageError = emptyUiError();
 
     this.catalogService
       .getOverview()
@@ -369,9 +443,9 @@ export class CatalogVariantsComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           this.loadingCatalog = false;
-          const normalized = this.apiError.normalize(err, 'Không thể tải danh mục sản phẩm và thuộc tính.');
-          this.pageErrorTitle = normalized.title;
-          this.pageErrorMessage = normalized.message;
+          this.pageError = toUiError(
+            this.apiError.normalize(err, 'Không thể tải danh mục sản phẩm và thuộc tính.')
+          );
         }
       });
   }
@@ -381,8 +455,7 @@ export class CatalogVariantsComponent implements OnInit, OnDestroy {
       return;
     }
     this.loadingVariants = true;
-    this.pageErrorTitle = '';
-    this.pageErrorMessage = '';
+    this.pageError = emptyUiError();
 
     this.variantService
       .getVariantsBySku(this.selectedSku)
@@ -395,16 +468,46 @@ export class CatalogVariantsComponent implements OnInit, OnDestroy {
         error: (err) => {
           this.loadingVariants = false;
           this.variants = [];
-          const normalized = this.apiError.normalize(err, `Không thể tải biến thể cho mã SKU ${this.selectedSku}.`);
-          this.pageErrorTitle = normalized.title;
-          this.pageErrorMessage = normalized.message;
+          this.pageError = toUiError(
+            this.apiError.normalize(err, `Không thể tải phân loại cho mã SKU ${this.selectedSku}.`)
+          );
         }
       });
   }
 
-  private clearFormErrors(): void {
-    this.formErrorTitle = '';
-    this.formErrorMessage = '';
-    this.formFieldErrors = [];
+  private findMatchingVariant(
+    colorCode: string,
+    sizeCode: string,
+    variantSku: string
+  ): ProductVariantResponse | undefined {
+    const upperColor = (colorCode || '').toUpperCase();
+    const upperSize = (sizeCode || '').toUpperCase();
+    const upperSku = (variantSku || '').toUpperCase();
+    return this.variants.find(
+      (v) =>
+        (v.color_code?.toUpperCase() === upperColor && v.size_code?.toUpperCase() === upperSize) ||
+        v.variant_sku?.toUpperCase() === upperSku
+    );
+  }
+
+  private openPausedDuplicatePrompt(target: ProductVariantResponse, payload: UpsertVariantRequest): void {
+    this.pausedDuplicateTarget = target;
+    this.pendingCreatePayload = payload;
+    this.pausedDuplicateModalOpen = true;
+  }
+
+  private buildFallbackTarget(payload: UpsertVariantRequest): ProductVariantResponse {
+    return {
+      id: '',
+      product_sku: payload.product_sku,
+      product_name: this.selectedProduct?.name ?? null,
+      variant_sku: payload.variant_sku,
+      color_code: payload.color_code,
+      size_code: payload.size_code,
+      price_vnd: payload.price_vnd,
+      stock_quantity: payload.stock_quantity,
+      image_url: payload.image_url ?? null,
+      active: false
+    };
   }
 }

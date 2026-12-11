@@ -2,10 +2,7 @@ import { Component, OnDestroy, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Subject, debounceTime, distinctUntilChanged, takeUntil } from 'rxjs';
-import {
-  UpsertColorRequest,
-  UpsertProductRequest
-} from '../../dto/request/Catalog/CatalogRequest';
+import { UpsertColorRequest, UpsertProductRequest } from '../../dto/request/Catalog/CatalogRequest';
 import {
   CatalogOverviewResponse,
   CategoryResponse,
@@ -13,15 +10,18 @@ import {
   ProductResponse,
   SizeResponse
 } from '../../dto/response/Catalog/CatalogResponse';
-import { FieldError } from '../../dto/response/FieldError';
 import {
+  UiErrorState,
   collectCategorySuggestedAliases,
   computeNextProductSku,
   deduplicateAliases,
+  emptyUiError,
   hasAlias,
   normalizeLookup,
-  parseAliasTokens
+  parseAliasTokens,
+  toUiError
 } from '../../helper/catalog-utils';
+import { AuthService } from '../../service/AuthService/auth-service.service';
 import { CatalogService } from '../../service/CatalogService/catalog.service';
 import { ApiErrorService } from '../../service/SystemService/api-error.service';
 import { ToastrService } from '../../service/SystemService/toastr.service';
@@ -39,8 +39,7 @@ export class CatalogComponent implements OnInit, OnDestroy {
 
   loadingOverview = false;
   loadingProducts = false;
-  pageErrorTitle = '';
-  pageErrorMessage = '';
+  pageError: UiErrorState = emptyUiError();
 
   categories: CategoryResponse[] = [];
   overviewProducts: ProductResponse[] = [];
@@ -52,46 +51,43 @@ export class CatalogComponent implements OnInit, OnDestroy {
   selectedCategoryCode = '';
   selectedStatus: '' | 'true' | 'false' = '';
   searchKeyword = '';
+  canUpdateCatalog = false;
   currentPage = 0;
   readonly pageSize = 20;
   totalElements = 0;
   totalPages = 1;
 
-  // Product modal state
+  // Product modal
   productModalOpen = false;
   editingProductSku: string | null = null;
   savingProduct = false;
-  productFormErrorTitle = '';
-  productFormErrorMessage = '';
-  productFieldErrors: FieldError[] = [];
+  productFormError: UiErrorState = emptyUiError();
   productForm: FormGroup;
   selectedProductAliases: string[] = [];
   suggestedCategoryAliases: string[] = [];
   customAliasInput = '';
 
-  // Color modal state
+  // Color modal
   colorModalOpen = false;
   editingColorCode: string | null = null;
   savingColor = false;
-  colorFormErrorTitle = '';
-  colorFormErrorMessage = '';
-  colorFieldErrors: FieldError[] = [];
+  colorFormError: UiErrorState = emptyUiError();
   colorForm: FormGroup;
 
-  // Status / delete confirmation modal state
-  deleteModalOpen = false;
-  deleteTargetType: ConfirmModalTarget | null = null;
-  deleteTargetCode = '';
-  deleteTargetLabel = '';
-  deletingItem = false;
-  deleteErrorTitle = '';
-  deleteErrorMessage = '';
+  // Status / delete confirmation modal
+  confirmModalOpen = false;
+  confirmTargetType: ConfirmModalTarget | null = null;
+  confirmTargetCode = '';
+  confirmTargetLabel = '';
+  confirmingAction = false;
+  confirmError: UiErrorState = emptyUiError();
 
   private readonly searchInput$ = new Subject<string>();
   private readonly destroy$ = new Subject<void>();
 
   constructor(
     private fb: FormBuilder,
+    private authService: AuthService,
     private catalogService: CatalogService,
     private apiError: ApiErrorService,
     private toastr: ToastrService,
@@ -113,6 +109,12 @@ export class CatalogComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.authService.authState$
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(() => {
+        this.canUpdateCatalog = this.authService.hasAnyPermission(['PERM_CATALOG_UPDATE']);
+      });
+
     this.searchInput$
       .pipe(debounceTime(280), distinctUntilChanged(), takeUntil(this.destroy$))
       .subscribe((keyword) => {
@@ -121,8 +123,7 @@ export class CatalogComponent implements OnInit, OnDestroy {
         this.loadProducts();
       });
 
-    this.loadOverview();
-    this.loadProducts();
+    this.reloadAll();
   }
 
   ngOnDestroy(): void {
@@ -144,6 +145,16 @@ export class CatalogComponent implements OnInit, OnDestroy {
 
   get ambiguousSizeCount(): number {
     return this.sizes.filter((s) => s.ambiguous).length;
+  }
+
+  get confirmModalTitle(): string {
+    if (this.confirmTargetType === 'product-pause') {
+      return 'Xác nhận ngừng kinh doanh sản phẩm';
+    }
+    if (this.confirmTargetType === 'product-activate') {
+      return 'Xác nhận mở kinh doanh lại sản phẩm';
+    }
+    return 'Xác nhận xóa màu sắc';
   }
 
   setTab(tab: CatalogTab): void {
@@ -195,15 +206,11 @@ export class CatalogComponent implements OnInit, OnDestroy {
 
   openCreateProductModal(): void {
     this.editingProductSku = null;
-    this.clearProductFormErrors();
+    this.productFormError = emptyUiError();
     const defaultCategory = this.categories[0]?.category_code ?? '';
     const instantSku = computeNextProductSku(defaultCategory, this.getAllKnownProducts());
 
-    this.productForm.reset({
-      sku: instantSku,
-      category_id: defaultCategory,
-      name: ''
-    });
+    this.productForm.reset({ sku: instantSku, category_id: defaultCategory, name: '' });
     this.productForm.get('sku')?.disable();
     this.selectedProductAliases = [];
     this.customAliasInput = '';
@@ -217,8 +224,7 @@ export class CatalogComponent implements OnInit, OnDestroy {
 
   openEditProductModal(product: ProductResponse): void {
     this.editingProductSku = product.sku;
-    this.clearProductFormErrors();
-
+    this.productFormError = emptyUiError();
     this.productForm.reset({
       sku: product.sku,
       category_id: product.category_code,
@@ -232,10 +238,9 @@ export class CatalogComponent implements OnInit, OnDestroy {
   }
 
   closeProductModal(): void {
-    if (this.savingProduct) {
-      return;
+    if (!this.savingProduct) {
+      this.productModalOpen = false;
     }
-    this.productModalOpen = false;
   }
 
   onProductCategoryChange(categoryCode: string): void {
@@ -243,8 +248,7 @@ export class CatalogComponent implements OnInit, OnDestroy {
     if (this.editingProductSku) {
       return;
     }
-    const instantSku = computeNextProductSku(categoryCode, this.getAllKnownProducts());
-    this.productForm.get('sku')?.setValue(instantSku);
+    this.productForm.get('sku')?.setValue(computeNextProductSku(categoryCode, this.getAllKnownProducts()));
     this.syncNextProductSkuFromServer(categoryCode);
   }
 
@@ -276,28 +280,29 @@ export class CatalogComponent implements OnInit, OnDestroy {
 
   addCustomAliases(): void {
     const incoming = parseAliasTokens(this.customAliasInput);
-    if (incoming.length === 0) {
-      this.customAliasInput = '';
-      return;
+    if (incoming.length > 0) {
+      this.selectedProductAliases = deduplicateAliases([...this.selectedProductAliases, ...incoming]);
     }
-    this.selectedProductAliases = deduplicateAliases([...this.selectedProductAliases, ...incoming]);
     this.customAliasInput = '';
   }
 
   submitProduct(): void {
-    this.clearProductFormErrors();
+    this.productFormError = emptyUiError();
     this.addCustomAliases();
 
     if (this.productForm.invalid) {
       this.productForm.markAllAsTouched();
-      this.productFormErrorTitle = 'Dữ liệu chưa đầy đủ';
-      this.productFormErrorMessage = 'Vui lòng điền đầy đủ các trường bắt buộc được đánh dấu đỏ.';
+      this.productFormError = {
+        title: 'Dữ liệu chưa đầy đủ',
+        message: 'Vui lòng điền đầy đủ các trường bắt buộc được đánh dấu đỏ.',
+        fieldErrors: []
+      };
       return;
     }
 
     const raw = this.productForm.getRawValue();
     const payload: UpsertProductRequest = {
-      sku: this.editingProductSku ? this.editingProductSku : undefined,
+      sku: this.editingProductSku ?? undefined,
       category_id: (raw.category_id || '').trim(),
       name: (raw.name || '').trim(),
       aliases: deduplicateAliases(this.selectedProductAliases)
@@ -325,9 +330,7 @@ export class CatalogComponent implements OnInit, OnDestroy {
       error: (err) => {
         this.savingProduct = false;
         const normalized = this.apiError.normalize(err, 'Không thể lưu sản phẩm vào danh mục.');
-        this.productFormErrorTitle = normalized.title;
-        this.productFormErrorMessage = normalized.message;
-        this.productFieldErrors = normalized.fieldErrors;
+        this.productFormError = toUiError(normalized);
         this.toastr.error(normalized.title, normalized.message);
       }
     });
@@ -337,21 +340,15 @@ export class CatalogComponent implements OnInit, OnDestroy {
 
   openCreateColorModal(): void {
     this.editingColorCode = null;
-    this.clearColorFormErrors();
-    this.colorForm.reset({
-      code: '',
-      name: '',
-      aliasesText: '',
-      ambiguous: false,
-      reason: ''
-    });
+    this.colorFormError = emptyUiError();
+    this.colorForm.reset({ code: '', name: '', aliasesText: '', ambiguous: false, reason: '' });
     this.colorForm.get('code')?.enable();
     this.colorModalOpen = true;
   }
 
   openEditColorModal(color: ColorResponse): void {
     this.editingColorCode = color.code;
-    this.clearColorFormErrors();
+    this.colorFormError = emptyUiError();
     this.colorForm.reset({
       code: color.code,
       name: color.name,
@@ -364,18 +361,20 @@ export class CatalogComponent implements OnInit, OnDestroy {
   }
 
   closeColorModal(): void {
-    if (this.savingColor) {
-      return;
+    if (!this.savingColor) {
+      this.colorModalOpen = false;
     }
-    this.colorModalOpen = false;
   }
 
   submitColor(): void {
-    this.clearColorFormErrors();
+    this.colorFormError = emptyUiError();
     if (this.colorForm.invalid) {
       this.colorForm.markAllAsTouched();
-      this.colorFormErrorTitle = 'Dữ liệu chưa đầy đủ';
-      this.colorFormErrorMessage = 'Vui lòng kiểm tra lại mã màu và tên màu.';
+      this.colorFormError = {
+        title: 'Dữ liệu chưa đầy đủ',
+        message: 'Vui lòng kiểm tra lại mã màu và tên màu.',
+        fieldErrors: []
+      };
       return;
     }
 
@@ -384,9 +383,11 @@ export class CatalogComponent implements OnInit, OnDestroy {
     const reason = (raw.reason || '').trim();
 
     if (isAmbiguous && !reason) {
-      this.colorFormErrorTitle = 'Thiếu lý do mơ hồ';
-      this.colorFormErrorMessage =
-        'Màu sắc ở trạng thái mơ hồ bắt buộc phải nhập lý do để AI gợi ý câu hỏi CSKH.';
+      this.colorFormError = {
+        title: 'Thiếu lý do mơ hồ',
+        message: 'Màu sắc ở trạng thái mơ hồ bắt buộc phải nhập lý do để AI gợi ý câu hỏi CSKH.',
+        fieldErrors: []
+      };
       return;
     }
 
@@ -417,68 +418,58 @@ export class CatalogComponent implements OnInit, OnDestroy {
         error: (err) => {
           this.savingColor = false;
           const normalized = this.apiError.normalize(err, 'Không thể lưu màu sắc vào danh mục.');
-          this.colorFormErrorTitle = normalized.title;
-          this.colorFormErrorMessage = normalized.message;
-          this.colorFieldErrors = normalized.fieldErrors;
+          this.colorFormError = toUiError(normalized);
           this.toastr.error(normalized.title, normalized.message);
         }
       });
   }
 
-  // ─── Status / Delete Modal ─────────────────────────────────
+  // ─── Status / Delete Confirmation Modal ────────────────────
 
   openToggleProductStatusModal(product: ProductResponse): void {
-    this.deleteTargetType = product.active ? 'product-pause' : 'product-activate';
-    this.deleteTargetCode = product.sku;
-    this.deleteTargetLabel = `${product.sku} — ${product.name}`;
-    this.deleteErrorTitle = '';
-    this.deleteErrorMessage = '';
-    this.deleteModalOpen = true;
+    this.openConfirmModal(
+      product.active ? 'product-pause' : 'product-activate',
+      product.sku,
+      `${product.sku} — ${product.name}`
+    );
   }
 
   openDeleteColorModal(color: ColorResponse): void {
-    this.deleteTargetType = 'color';
-    this.deleteTargetCode = color.code;
-    this.deleteTargetLabel = `${color.name} (${color.code})`;
-    this.deleteErrorTitle = '';
-    this.deleteErrorMessage = '';
-    this.deleteModalOpen = true;
+    this.openConfirmModal('color', color.code, `${color.name} (${color.code})`);
   }
 
-  closeDeleteModal(): void {
-    if (this.deletingItem) {
-      return;
+  closeConfirmModal(): void {
+    if (!this.confirmingAction) {
+      this.confirmModalOpen = false;
+      this.confirmTargetType = null;
     }
-    this.deleteModalOpen = false;
-    this.deleteTargetType = null;
   }
 
-  confirmDelete(): void {
-    if (!this.deleteTargetType || !this.deleteTargetCode) {
+  confirmAction(): void {
+    if (!this.confirmTargetType || !this.confirmTargetCode) {
       return;
     }
-    this.deletingItem = true;
-    this.deleteErrorTitle = '';
-    this.deleteErrorMessage = '';
+    this.confirmingAction = true;
+    this.confirmError = emptyUiError();
 
-    const targetType = this.deleteTargetType;
-    const targetLabel = this.deleteTargetLabel;
+    const targetType = this.confirmTargetType;
+    const targetLabel = this.confirmTargetLabel;
     const request$ =
       targetType === 'product-pause'
-        ? this.catalogService.updateProductStatus(this.deleteTargetCode, false)
+        ? this.catalogService.updateProductStatus(this.confirmTargetCode, false)
         : targetType === 'product-activate'
-          ? this.catalogService.updateProductStatus(this.deleteTargetCode, true)
-          : this.catalogService.deleteColorByCode(this.deleteTargetCode);
+          ? this.catalogService.updateProductStatus(this.confirmTargetCode, true)
+          : this.catalogService.deleteColorByCode(this.confirmTargetCode);
 
     request$.pipe(takeUntil(this.destroy$)).subscribe({
       next: (res) => {
-        this.deletingItem = false;
+        this.confirmingAction = false;
         if (res.data) {
           this.applyOverview(res.data);
         }
-        this.deleteModalOpen = false;
-        this.deleteTargetType = null;
-        if (targetType === 'product-pause' || targetType === 'product-activate') {
+        this.confirmModalOpen = false;
+        this.confirmTargetType = null;
+        if (targetType !== 'color') {
           this.loadProducts();
         }
         const successTitle =
@@ -490,10 +481,9 @@ export class CatalogComponent implements OnInit, OnDestroy {
         this.toastr.success(successTitle, res.message || `Đã cập nhật ${targetLabel}.`);
       },
       error: (err) => {
-        this.deletingItem = false;
+        this.confirmingAction = false;
         const normalized = this.apiError.normalize(err, 'Không thể cập nhật mục đã chọn.');
-        this.deleteErrorTitle = normalized.title;
-        this.deleteErrorMessage = normalized.message;
+        this.confirmError = toUiError(normalized);
         this.toastr.error(normalized.title, normalized.message);
       }
     });
@@ -501,10 +491,17 @@ export class CatalogComponent implements OnInit, OnDestroy {
 
   // ─── Data Loading & Helpers ────────────────────────────────
 
+  private openConfirmModal(type: ConfirmModalTarget, code: string, label: string): void {
+    this.confirmTargetType = type;
+    this.confirmTargetCode = code;
+    this.confirmTargetLabel = label;
+    this.confirmError = emptyUiError();
+    this.confirmModalOpen = true;
+  }
+
   private loadOverview(): void {
     this.loadingOverview = true;
-    this.pageErrorTitle = '';
-    this.pageErrorMessage = '';
+    this.pageError = emptyUiError();
 
     this.catalogService
       .getOverview()
@@ -518,9 +515,7 @@ export class CatalogComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           this.loadingOverview = false;
-          const normalized = this.apiError.normalize(err, 'Không thể tải dữ liệu danh mục Catalog.');
-          this.pageErrorTitle = normalized.title;
-          this.pageErrorMessage = normalized.message;
+          this.pageError = toUiError(this.apiError.normalize(err, 'Không thể tải dữ liệu danh mục Catalog.'));
         }
       });
   }
@@ -549,9 +544,7 @@ export class CatalogComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           this.loadingProducts = false;
-          const normalized = this.apiError.normalize(err, 'Không thể tìm kiếm danh sách sản phẩm.');
-          this.pageErrorTitle = normalized.title;
-          this.pageErrorMessage = normalized.message;
+          this.pageError = toUiError(this.apiError.normalize(err, 'Không thể tìm kiếm danh sách sản phẩm.'));
         }
       });
   }
@@ -600,20 +593,8 @@ export class CatalogComponent implements OnInit, OnDestroy {
           }
         },
         error: () => {
-          // Instant client-computed SKU remains displayed as fallback
+          // Client-computed SKU remains visible as fallback
         }
       });
-  }
-
-  private clearProductFormErrors(): void {
-    this.productFormErrorTitle = '';
-    this.productFormErrorMessage = '';
-    this.productFieldErrors = [];
-  }
-
-  private clearColorFormErrors(): void {
-    this.colorFormErrorTitle = '';
-    this.colorFormErrorMessage = '';
-    this.colorFieldErrors = [];
   }
 }
