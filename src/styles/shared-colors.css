@@ -114,24 +114,6 @@
   --voie-shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
   --voie-shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.04);
   --voie-shadow-lg: 0 16px 32px -8px rgba(15, 23, 42, 0.14), 0 4px 12px rgba(15, 23, 42, 0.06);
-
-  /* Backward-compatible aliases */
-  --whs-primary: var(--voie-primary);
-  --whs-primary-dark: var(--voie-primary-hover);
-  --whs-accent: var(--voie-accent);
-  --whs-bg: var(--voie-bg);
-  --whs-card-bg: var(--voie-surface);
-  --whs-border: var(--voie-border);
-  --whs-text-main: var(--voie-text);
-  --whs-text-muted: var(--voie-text-muted);
-  --whs-danger: var(--danger-600);
-  --whs-success: var(--success-600);
-  --whs-warning: var(--warning-500);
-  --whs-radius-sm: var(--voie-radius-sm);
-  --whs-radius-md: var(--voie-radius-md);
-  --whs-radius-lg: var(--voie-radius-lg);
-  --whs-shadow-sm: var(--voie-shadow-xs);
-  --whs-shadow-md: var(--voie-shadow-md);
 }
 
 :root[data-theme='dark'] {

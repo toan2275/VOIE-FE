@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { BaseURL } from '../../../environments/BaseURL';
@@ -20,5 +20,14 @@ export class CatalogVariantService {
 
   upsertVariant(request: UpsertVariantRequest): Observable<ApiResponse<ProductVariantResponse>> {
     return this.http.post<ApiResponse<ProductVariantResponse>>(this.apiUrl, request);
+  }
+
+  updateVariantStatus(id: string, active: boolean): Observable<ApiResponse<ProductVariantResponse>> {
+    const params = new HttpParams().set('active', String(active));
+    return this.http.patch<ApiResponse<ProductVariantResponse>>(
+      `${this.apiUrl}/${encodeURIComponent(id)}/status`,
+      {},
+      { params }
+    );
   }
 }

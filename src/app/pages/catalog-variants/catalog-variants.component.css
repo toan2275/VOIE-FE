@@ -1,0 +1,146 @@
+.variants-title-icon {
+  color: var(--voie-primary);
+  margin-right: 6px;
+}
+
+.variants-layout {
+  display: grid;
+  grid-template-columns: 290px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.sku-sidebar {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 190px);
+}
+
+.sku-search-box {
+  position: relative;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--voie-border-subtle);
+}
+
+.search-icon {
+  position: absolute;
+  left: 25px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--voie-text-faint);
+  font-size: 13px;
+}
+
+.search-input {
+  padding-left: 32px;
+}
+
+.sku-list {
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sku-list-item {
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: var(--voie-radius-md);
+  border: 1px solid transparent;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.sku-list-item:hover {
+  background: var(--voie-surface-hover);
+}
+
+.sku-list-item.is-selected {
+  background: var(--voie-primary-soft);
+  border-color: var(--voie-primary-soft-border);
+}
+
+.sku-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+
+.sku-badge {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--voie-primary-text);
+}
+
+.sku-cat {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--voie-text-muted);
+}
+
+.sku-item-name {
+  font-size: 13px;
+  color: var(--voie-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sku-empty-msg {
+  padding: 20px 12px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--voie-text-muted);
+}
+
+.variants-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.variant-sku {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.price-cell {
+  font-weight: 600;
+  color: var(--voie-text);
+}
+
+.stock-number {
+  margin-right: 8px;
+  color: var(--voie-text);
+}
+
+.stock-badge {
+  vertical-align: middle;
+}
+
+.empty-cta {
+  margin-top: 12px;
+}
+
+.paused-meta-note {
+  font-size: 13px;
+  color: var(--voie-text-muted);
+  background: var(--voie-surface-subtle);
+  border: 1px solid var(--voie-border);
+  border-radius: var(--voie-radius-md);
+  padding: 9px 12px;
+}
+
+@media (max-width: 960px) {
+  .variants-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .sku-sidebar {
+    max-height: 280px;
+  }
+}

@@ -1,15 +1,384 @@
-<app-module-scaffold
-  title="Biến thể, Giá & Tồn kho Catalog"
-  subtitle="Mở rộng Catalog Voie với giá niêm yết, ảnh mẫu và tồn kho chi tiết theo SKU × Màu × Size"
-  iconClass="fa-solid fa-boxes-stacked"
-  moduleBadge="CATALOG VARIANTS"
-  backendStatus="Skeleton Ready"
-  controllerRef="CatalogVariantController (/api/v1/catalog/variants)"
-  serviceRef="CatalogVariantService"
-  entityRef="ProductVariant (product_variants)"
-  [endpoints]="endpoints"
-  [features]="features"
-  [pingLoading]="pingLoading"
-  [pingResult]="pingResult"
-  (testConnection)="onTestConnection()"
-></app-module-scaffold>
+<div class="voie-page">
+  <!-- Header -->
+  <section class="voie-page-header">
+    <div>
+      <h2 class="voie-page-title">
+        <i class="fa-solid fa-boxes-stacked variants-title-icon" aria-hidden="true"></i>
+        Phân loại, Giá bán & Tồn kho
+      </h2>
+      <p class="voie-page-subtitle">
+        Khai báo tổ hợp SKU × Màu chuẩn × Size chuẩn để kiểm tra tồn kho và tính giá tự động khi chốt đơn.
+      </p>
+    </div>
+
+    <div class="voie-page-actions">
+      <button type="button" class="btn btn-secondary btn-sm" (click)="reloadCurrentVariants()" [disabled]="loadingCatalog || loadingVariants">
+        <i class="fa-solid fa-rotate" [class.fa-spin]="loadingCatalog || loadingVariants" aria-hidden="true"></i>
+        <span>Làm mới</span>
+      </button>
+
+      <button
+        *appHasAnyPermission="['PERM_CATALOG_UPDATE']"
+        type="button"
+        class="btn btn-primary btn-sm"
+        [disabled]="!selectedSku"
+        (click)="openCreateVariantModal()">
+        <i class="fa-solid fa-plus" aria-hidden="true"></i>
+        <span>Thêm phân loại</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- Page-level Error -->
+  <app-error-banner
+    [title]="pageError.title"
+    [message]="pageError.message"
+    [showRetry]="true"
+    (retry)="reloadCurrentVariants()">
+  </app-error-banner>
+
+  <!-- Master-Detail Layout -->
+  <div class="variants-layout">
+    <!-- Left Panel: SKU Selector -->
+    <aside class="voie-card sku-sidebar">
+      <div class="voie-card-header">
+        <div>
+          <h3 class="voie-card-title">Chọn sản phẩm ({{ products.length }})</h3>
+          <p class="voie-card-subtitle">Bấm vào mã SKU để xem phân loại</p>
+        </div>
+      </div>
+
+      <div class="sku-search-box">
+        <i class="fa-solid fa-magnifying-glass search-icon" aria-hidden="true"></i>
+        <input type="text" class="form-control search-input" placeholder="Lọc mã SKU hoặc tên áo..." [(ngModel)]="skuSearch" />
+      </div>
+
+      <div *ngIf="loadingCatalog" class="voie-empty-state">
+        <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+        <span>Đang tải danh mục...</span>
+      </div>
+
+      <div *ngIf="!loadingCatalog" class="sku-list">
+        <button
+          type="button"
+          class="sku-list-item"
+          *ngFor="let product of filteredProducts"
+          [class.is-selected]="product.sku === selectedSku"
+          (click)="selectSku(product.sku)">
+          <div class="sku-item-top">
+            <code class="sku-badge">{{ product.sku }}</code>
+            <span class="sku-cat">{{ product.category_code }}</span>
+          </div>
+          <div class="sku-item-name">{{ product.name }}</div>
+        </button>
+
+        <div *ngIf="filteredProducts.length === 0" class="sku-empty-msg">Không tìm thấy mã SKU nào khớp.</div>
+      </div>
+    </aside>
+
+    <!-- Right Panel: Variants Detail -->
+    <div class="variants-main">
+      <section class="voie-stats-grid">
+        <div class="voie-stat-card">
+          <div>
+            <div class="voie-stat-label">Sản phẩm đang chọn</div>
+            <div class="voie-stat-value">{{ selectedSku || '—' }}</div>
+            <div class="voie-stat-meta">{{ selectedProduct?.name || 'Chọn 1 SKU bên trái' }}</div>
+          </div>
+        </div>
+
+        <div class="voie-stat-card">
+          <div>
+            <div class="voie-stat-label">Số phân loại</div>
+            <div class="voie-stat-value">{{ variants.length }}</div>
+            <div class="voie-stat-meta">Khung giá: {{ priceRangeLabel }}</div>
+          </div>
+        </div>
+
+        <div class="voie-stat-card">
+          <div>
+            <div class="voie-stat-label">Tổng tồn kho</div>
+            <div class="voie-stat-value">{{ totalStock }}</div>
+            <div class="voie-stat-meta">Cộng dồn các phân loại</div>
+          </div>
+        </div>
+
+        <div class="voie-stat-card">
+          <div>
+            <div class="voie-stat-label">Cảnh báo kho</div>
+            <div class="voie-stat-value">{{ outOfStockCount }}</div>
+            <div class="voie-stat-meta">Hết hàng · {{ lowStockCount }} sắp hết (≤ 5)</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="voie-card">
+        <div class="voie-card-header">
+          <div>
+            <h3 class="voie-card-title">Danh sách phân loại của <code>{{ selectedSku || '—' }}</code></h3>
+            <p class="voie-card-subtitle">
+              Mỗi tổ hợp (SKU × Màu chuẩn × Size chuẩn) là duy nhất; không cho dùng màu/size mơ hồ.
+            </p>
+          </div>
+        </div>
+
+        <div *ngIf="loadingVariants" class="voie-empty-state">
+          <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+          <span>Đang tải danh sách phân loại...</span>
+        </div>
+
+        <div *ngIf="!loadingVariants && variants.length === 0" class="voie-empty-state">
+          <i class="fa-solid fa-cubes-stacked empty-icon" aria-hidden="true"></i>
+          <p>Mã <strong>{{ selectedSku }}</strong> hiện chưa có phân loại nào trong cơ sở dữ liệu.</p>
+          <button
+            *appHasAnyPermission="['PERM_CATALOG_UPDATE']"
+            type="button"
+            class="btn btn-primary btn-sm empty-cta"
+            (click)="openCreateVariantModal()">
+            <i class="fa-solid fa-plus" aria-hidden="true"></i>
+            <span>Tạo phân loại đầu tiên</span>
+          </button>
+        </div>
+
+        <div *ngIf="!loadingVariants && variants.length > 0" class="table-responsive">
+          <table class="voie-table">
+            <thead>
+              <tr>
+                <th>Mã phân loại (SKU)</th>
+                <th>Màu sắc</th>
+                <th class="col-center">Kích cỡ</th>
+                <th class="col-center">Giá bán</th>
+                <th class="col-center">Tồn kho</th>
+                <th class="col-center">Trạng thái</th>
+                <th *appHasAnyPermission="['PERM_CATALOG_UPDATE']" class="col-actions">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let variant of variants" [class.row-inactive]="!variant.active">
+                <td><code class="variant-sku">{{ variant.variant_sku }}</code></td>
+                <td>{{ getColorDisplay(variant.color_code) }}</td>
+                <td class="col-center"><span class="badge badge-indigo">{{ variant.size_code }}</span></td>
+                <td class="col-center tabular-nums price-cell">{{ formatCurrency(variant.price_vnd) }}</td>
+                <td class="col-center tabular-nums">
+                  <strong class="stock-number">{{ variant.stock_quantity }}</strong>
+                  <span class="badge stock-badge" [ngClass]="getStockBadgeClass(variant.stock_quantity)">
+                    {{ getStockStatusText(variant.stock_quantity) }}
+                  </span>
+                </td>
+                <td class="col-center">
+                  <button
+                    *ngIf="canUpdateCatalog; else readOnlyVariantStatus"
+                    type="button"
+                    class="status-toggle-pill"
+                    [class.is-active]="variant.active"
+                    [class.is-inactive]="!variant.active"
+                    (click)="openToggleStatusModal(variant)"
+                    [title]="variant.active ? 'Bấm để tạm ngưng bán phân loại này' : 'Bấm để mở bán lại phân loại này'">
+                    <span class="status-dot" aria-hidden="true"></span>
+                    <span>{{ variant.active ? 'Đang bán' : 'Tạm ngưng' }}</span>
+                    <i class="fa-solid fa-repeat status-toggle-icon" aria-hidden="true"></i>
+                  </button>
+                  <ng-template #readOnlyVariantStatus>
+                    <span class="badge" [ngClass]="variant.active ? 'badge-success' : 'badge-draft'">
+                      {{ variant.active ? 'Đang bán' : 'Tạm ngưng' }}
+                    </span>
+                  </ng-template>
+                </td>
+                <td *appHasAnyPermission="['PERM_CATALOG_UPDATE']" class="col-actions">
+                  <div class="row-actions">
+                    <button type="button" class="btn btn-outline-warning btn-sm" (click)="openEditVariantModal(variant)">
+                      <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                      <span>Sửa</span>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: CREATE / EDIT VARIANT -->
+<app-modal-dialog
+  [open]="variantModalOpen"
+  [title]="editingVariantSku ? 'Cập nhật phân loại ' + editingVariantSku : 'Thêm phân loại cho ' + selectedSku"
+  [subtitle]="'Chỉ hiển thị ' + canonicalColors.length + ' màu chuẩn và ' + canonicalSizes.length + ' size chuẩn (loại trừ nhóm mơ hồ).'"
+  (closed)="closeVariantModal()">
+  <form [formGroup]="variantForm" (ngSubmit)="submitVariant()" class="modal-body">
+    <app-error-banner
+      [title]="formError.title"
+      [message]="formError.message"
+      [fieldErrors]="formError.fieldErrors">
+    </app-error-banner>
+
+    <div class="form-row-2">
+      <div class="form-group">
+        <label class="form-label" for="var-color">Màu chuẩn <span class="req">*</span></label>
+        <select
+          id="var-color"
+          class="form-control"
+          formControlName="color_code"
+          (change)="onColorOrSizeChange()"
+          [class.is-invalid]="variantForm.get('color_code')?.invalid && variantForm.get('color_code')?.touched">
+          <option value="">-- Chọn màu chuẩn --</option>
+          <option *ngFor="let c of canonicalColors" [value]="c.code">{{ c.name }} ({{ c.code }})</option>
+        </select>
+        <span class="text-danger" *ngIf="variantForm.get('color_code')?.hasError('required') && variantForm.get('color_code')?.touched">
+          Vui lòng chọn màu chuẩn.
+        </span>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="var-size">Size chuẩn <span class="req">*</span></label>
+        <select
+          id="var-size"
+          class="form-control"
+          formControlName="size_code"
+          (change)="onColorOrSizeChange()"
+          [class.is-invalid]="variantForm.get('size_code')?.invalid && variantForm.get('size_code')?.touched">
+          <option value="">-- Chọn size chuẩn --</option>
+          <option *ngFor="let s of canonicalSizes" [value]="s.code">{{ s.code }}</option>
+        </select>
+        <span class="text-danger" *ngIf="variantForm.get('size_code')?.hasError('required') && variantForm.get('size_code')?.touched">
+          Vui lòng chọn size chuẩn.
+        </span>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="var-sku">Mã phân loại (SKU)</label>
+      <input id="var-sku" type="text" class="form-control readonly-sku-input" formControlName="variant_sku" readonly />
+    </div>
+
+    <div class="form-row-2">
+      <div class="form-group">
+        <label class="form-label" for="var-price">Giá bán (VNĐ) <span class="req">*</span></label>
+        <input
+          id="var-price"
+          type="number"
+          min="0"
+          step="1000"
+          class="form-control"
+          formControlName="price_vnd"
+          [class.is-invalid]="variantForm.get('price_vnd')?.invalid && variantForm.get('price_vnd')?.touched" />
+        <span class="text-danger" *ngIf="variantForm.get('price_vnd')?.invalid && variantForm.get('price_vnd')?.touched">
+          Giá bán phải là số lớn hơn hoặc bằng 0.
+        </span>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="var-stock">Số lượng tồn kho <span class="req">*</span></label>
+        <input
+          id="var-stock"
+          type="number"
+          min="0"
+          step="1"
+          class="form-control"
+          formControlName="stock_quantity"
+          [class.is-invalid]="variantForm.get('stock_quantity')?.invalid && variantForm.get('stock_quantity')?.touched" />
+        <span class="text-danger" *ngIf="variantForm.get('stock_quantity')?.invalid && variantForm.get('stock_quantity')?.touched">
+          Tồn kho phải là số nguyên lớn hơn hoặc bằng 0.
+        </span>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="var-image">Link ảnh sản phẩm (không bắt buộc)</label>
+      <input id="var-image" type="text" class="form-control" formControlName="image_url" placeholder="https://..." />
+    </div>
+
+    <div class="form-group">
+      <label class="checkbox-label">
+        <input type="checkbox" formControlName="active" />
+        <span>Đang mở bán phân loại này</span>
+      </label>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" (click)="closeVariantModal()" [disabled]="savingVariant">Hủy</button>
+      <button type="submit" class="btn btn-primary" [disabled]="savingVariant">
+        <i class="fa-solid" [ngClass]="savingVariant ? 'fa-spinner fa-spin' : 'fa-floppy-disk'" aria-hidden="true"></i>
+        <span>{{ savingVariant ? 'Đang lưu...' : 'Lưu phân loại' }}</span>
+      </button>
+    </div>
+  </form>
+</app-modal-dialog>
+
+<!-- MODAL: CONFIRM STATUS TOGGLE -->
+<app-modal-dialog
+  [open]="statusModalOpen"
+  size="sm"
+  [title]="statusTargetNextActive ? 'Xác nhận mở bán lại phân loại' : 'Xác nhận tạm ngưng bán phân loại'"
+  subtitle="Thao tác sẽ được cập nhật trực tiếp vào cơ sở dữ liệu MySQL."
+  (closed)="closeStatusModal()">
+  <div class="modal-body">
+    <app-error-banner [title]="statusError.title" [message]="statusError.message"></app-error-banner>
+
+    <p class="confirm-message">
+      Bạn có chắc chắn muốn
+      {{ statusTargetNextActive ? 'mở bán lại phân loại' : 'chuyển sang tạm ngưng bán phân loại' }}
+      <strong>{{ statusTargetVariant?.variant_sku }}</strong>
+      ({{ getColorDisplay(statusTargetVariant?.color_code || '') }} · Size {{ statusTargetVariant?.size_code }})?
+    </p>
+
+    <div class="voie-alert voie-alert--warning" *ngIf="!statusTargetNextActive">
+      <div class="voie-alert__content">
+        <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+        <span>Phân loại sẽ được tạm ngưng bán để bảo toàn lịch sử đơn hàng (bạn có thể bấm vào trạng thái <strong>Tạm ngưng</strong> để mở lại bất cứ lúc nào).</span>
+      </div>
+    </div>
+
+    <div class="voie-alert voie-alert--success" *ngIf="statusTargetNextActive">
+      <div class="voie-alert__content">
+        <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+        <span>Phân loại sẽ được mở bán trở lại cho sản phẩm <strong>{{ selectedSku }}</strong>.</span>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" (click)="closeStatusModal()" [disabled]="togglingStatus">Hủy</button>
+      <button
+        type="button"
+        class="btn"
+        [ngClass]="statusTargetNextActive ? 'btn-success' : 'btn-danger'"
+        (click)="confirmToggleStatus()"
+        [disabled]="togglingStatus">
+        <i class="fa-solid" [ngClass]="togglingStatus ? 'fa-spinner fa-spin' : (statusTargetNextActive ? 'fa-circle-check' : 'fa-ban')" aria-hidden="true"></i>
+        <span>{{ togglingStatus ? 'Đang xử lý...' : (statusTargetNextActive ? 'Mở bán lại' : 'Tạm ngưng') }}</span>
+      </button>
+    </div>
+  </div>
+</app-modal-dialog>
+
+<!-- MODAL: CONFIRM REACTIVATING PAUSED DUPLICATE -->
+<app-modal-dialog
+  [open]="pausedDuplicateModalOpen"
+  size="sm"
+  title="Phân loại đã từng tồn tại"
+  (closed)="closePausedDuplicateModal()">
+  <div class="modal-body">
+    <p class="confirm-message">
+      Phân loại <strong>{{ pausedDuplicateTarget?.variant_sku }}</strong> hiện đang tạm ngưng bán.
+      Bạn có muốn mở bán lại với thông tin vừa nhập không?
+    </p>
+
+    <p class="paused-meta-note">
+      Thông tin hiện tại: Giá bán <strong>{{ formatCurrency(pausedDuplicateTarget?.price_vnd) }}</strong>
+      · Tồn kho <strong>{{ pausedDuplicateTarget?.stock_quantity ?? 0 }}</strong>
+    </p>
+
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" (click)="closePausedDuplicateModal()" [disabled]="resolvingPausedDuplicate">Hủy</button>
+      <button type="button" class="btn btn-outline" (click)="confirmPausedDuplicate(false)" [disabled]="resolvingPausedDuplicate">
+        <span>Giữ tạm ngưng</span>
+      </button>
+      <button type="button" class="btn btn-success" (click)="confirmPausedDuplicate(true)" [disabled]="resolvingPausedDuplicate">
+        <i class="fa-solid" [ngClass]="resolvingPausedDuplicate ? 'fa-spinner fa-spin' : 'fa-circle-check'" aria-hidden="true"></i>
+        <span>{{ resolvingPausedDuplicate ? 'Đang xử lý...' : 'Mở bán lại' }}</span>
+      </button>
+    </div>
+  </div>
+</app-modal-dialog>

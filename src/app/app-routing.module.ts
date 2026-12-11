@@ -4,7 +4,6 @@ import { LoginComponent } from './authenticate/login/login.component';
 import { RegisterComponent } from './authenticate/register/register.component';
 import { ChangePasswordComponent } from './pages/account/change-password/change-password.component';
 import { ProfileComponent } from './pages/account/profile/profile.component';
-import { SettingsComponent } from './pages/account/settings/settings.component';
 import { AuditLogsComponent } from './pages/audit-logs/audit-logs.component';
 import { BenchmarksComponent } from './pages/benchmarks/benchmarks.component';
 import { CatalogVariantsComponent } from './pages/catalog-variants/catalog-variants.component';
@@ -15,7 +14,6 @@ import { CustomersComponent } from './pages/customers/customers.component';
 import { DashboardComponent } from './pages/dashboard/dashboard.component';
 import { HitlFeedbackComponent } from './pages/hitl-feedback/hitl-feedback.component';
 import { InboxComponent } from './pages/inbox/inbox.component';
-import { LlmAssistantComponent } from './pages/llm-assistant/llm-assistant.component';
 import { NotFoundComponent } from './pages/not-found/not-found.component';
 import { OrdersComponent } from './pages/orders/orders.component';
 import { RbacComponent } from './pages/rbac/rbac.component';
@@ -101,16 +99,6 @@ const routes: Routes = [
     }
   },
   {
-    path: 'llm-assistant',
-    component: LlmAssistantComponent,
-    canActivate: [AuthGuard],
-    data: {
-      title: 'Trợ lý LLM & CSKH',
-      subtitle: 'Khung module chuẩn hóa slang & sinh câu hỏi CSKH',
-      permissions: ['PERM_ORDER_EXTRACT']
-    }
-  },
-  {
     path: 'hitl-feedback',
     component: HitlFeedbackComponent,
     canActivate: [AuthGuard],
@@ -146,7 +134,7 @@ const routes: Routes = [
     canActivate: [AuthGuard],
     data: {
       title: 'Catalog áo Voie',
-      subtitle: 'Khung module danh mục nhóm áo, SKU, màu & size',
+      subtitle: 'Quản lý nhóm áo, mã SKU, từ đồng nghĩa, màu sắc & kích cỡ',
       permissions: ['PERM_CATALOG_READ']
     }
   },
@@ -155,8 +143,8 @@ const routes: Routes = [
     component: CatalogVariantsComponent,
     canActivate: [AuthGuard],
     data: {
-      title: 'Biến thể, Giá & Tồn kho',
-      subtitle: 'Khung module quản lý giá & tồn kho SKU × Màu × Size',
+      title: 'Phân loại, Giá & Tồn kho',
+      subtitle: 'Quản lý phân loại SKU × Màu chuẩn × Size chuẩn, giá bán & tồn kho',
       permissions: ['PERM_CATALOG_READ']
     }
   },
@@ -216,15 +204,6 @@ const routes: Routes = [
     data: {
       title: 'Đổi mật khẩu',
       subtitle: 'Khung module cập nhật mật khẩu'
-    }
-  },
-  {
-    path: 'account/settings',
-    component: SettingsComponent,
-    canActivate: [AuthGuard],
-    data: {
-      title: 'Cài đặt LLM & API',
-      subtitle: 'Khung module cấu hình hệ thống'
     }
   },
 

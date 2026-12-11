@@ -1,6 +1,6 @@
 const rawEnv: VoieRuntimeEnv =
   typeof window !== 'undefined'
-    ? (window.__VOIE_ENV__ ?? window.__WHS_ENV__ ?? {})
+    ? (window.__VOIE_ENV__ ?? {})
     : {};
 
 const rawEnvUrl = rawEnv.API_URL;
