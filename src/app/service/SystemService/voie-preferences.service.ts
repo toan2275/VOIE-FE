@@ -32,7 +32,7 @@ export class VoiePreferencesService {
       }
       const parsed = JSON.parse(raw) as Partial<VoiePreferences>;
       return {
-        defaultMethod: parsed.defaultMethod || DEFAULT_PREFERENCES.defaultMethod,
+        defaultMethod: 'M3_hybrid_ner_norm',
         defaultUseLlm: Boolean(parsed.defaultUseLlm),
         llmProvider: parsed.llmProvider || 'auto',
         llmModel: parsed.llmModel || '',

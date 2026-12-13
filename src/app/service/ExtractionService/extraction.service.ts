@@ -4,12 +4,10 @@ import { Observable } from 'rxjs';
 import { BaseURL } from '../../../environments/BaseURL';
 import { ApiResponse } from '../../dto/response/ApiResponse';
 import {
-  CompareRequest,
   ExtractRequest,
   ExtractTurnsRequest
 } from '../../dto/request/Extraction/ExtractionRequest';
 import {
-  CompareResponse,
   ExtractResponse,
   MultiTurnExtractResponse
 } from '../../dto/response/Extraction/ExtractionResponse';
@@ -28,9 +26,5 @@ export class ExtractionService {
 
   extractTurns(request: ExtractTurnsRequest): Observable<ApiResponse<MultiTurnExtractResponse>> {
     return this.http.post<ApiResponse<MultiTurnExtractResponse>>(`${this.apiUrl}extract-turns`, request);
-  }
-
-  compareModels(request: CompareRequest): Observable<ApiResponse<CompareResponse>> {
-    return this.http.post<ApiResponse<CompareResponse>>(`${this.apiUrl}compare`, request);
   }
 }

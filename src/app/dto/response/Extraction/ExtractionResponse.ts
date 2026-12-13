@@ -97,20 +97,3 @@ export interface MultiTurnExtractResponse {
   conflict_warnings: ExtractionWarningResponse[];
   warnings: ExtractionWarningResponse[];
 }
-
-export interface CompareModelOutputResponse {
-  method: ExtractionMethod;
-  order_status: string;
-  turns: TurnExtractionResponse[];
-  fields: Record<string, FieldResultResponse>;
-  line_items: LineOrderItemResponse[];
-  override_history: OverrideHistoryResponse[];
-  conflict_warnings: ExtractionWarningResponse[];
-  warnings: ExtractionWarningResponse[];
-  latency_ms: number;
-}
-
-export interface CompareResponse {
-  turns_evaluated: Array<{ id: string; text: string }>;
-  models: Record<string, CompareModelOutputResponse>;
-}
