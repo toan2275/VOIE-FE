@@ -1,3 +1,5 @@
+/* ngx-toastr styles are included via angular.json */
+
 /* ========== RESET & BASE TYPOGRAPHY ========== */
 *,
 *::before,
@@ -260,4 +262,27 @@ pre,
   background-color: var(--voie-surface-subtle, #f1f5f9);
   color: var(--voie-text-muted, #64748b);
   border: 1px solid var(--voie-border, #e2e8f0);
+}
+
+/* ========== TOASTR REFINEMENTS ========== */
+.toast-top-right {
+  top: 66px;
+  right: 16px;
+}
+
+.toast-success {
+  background-color: var(--success-600, #059669) !important;
+}
+
+.toast-error {
+  background-color: var(--danger-600, #dc2626) !important;
+}
+
+.toast-warning {
+  background-color: var(--warning-500, #f59e0b) !important;
+  color: #1e293b !important;
+}
+
+.toast-info {
+  background-color: var(--voie-primary, #4f46e5) !important;
 }

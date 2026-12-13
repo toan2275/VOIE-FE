@@ -125,6 +125,11 @@ export class HeaderComponent implements OnInit, OnDestroy {
     this.router.navigate(['/account/change-password']);
   }
 
+  settings(): void {
+    this.userMenuOpen = false;
+    this.router.navigate(['/account/settings']);
+  }
+
   logout(): void {
     this.userMenuOpen = false;
     this.authService.logout();

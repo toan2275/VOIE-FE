@@ -1,0 +1,15 @@
+<app-module-scaffold
+  title="Trợ lý LLM & CSKH"
+  subtitle="Chuẩn hóa ngôn ngữ teencode/slang và gợi ý câu hỏi phản hồi khách hàng"
+  iconClass="fa-solid fa-wand-magic-sparkles"
+  moduleBadge="LLM ASSISTANT"
+  backendStatus="Skeleton Ready"
+  controllerRef="LlmController (/api/v1/llm)"
+  serviceRef="LlmService"
+  entityRef="LlmStatusResponse, LlmPreprocessResponse, SuggestQuestionResponse"
+  [endpoints]="endpoints"
+  [features]="features"
+  [pingLoading]="pingLoading"
+  [pingResult]="pingResult"
+  (testConnection)="onTestConnection()"
+></app-module-scaffold>

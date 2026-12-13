@@ -4,16 +4,17 @@ import { LoginComponent } from './authenticate/login/login.component';
 import { RegisterComponent } from './authenticate/register/register.component';
 import { ChangePasswordComponent } from './pages/account/change-password/change-password.component';
 import { ProfileComponent } from './pages/account/profile/profile.component';
+import { SettingsComponent } from './pages/account/settings/settings.component';
 import { AuditLogsComponent } from './pages/audit-logs/audit-logs.component';
 import { BenchmarksComponent } from './pages/benchmarks/benchmarks.component';
 import { CatalogVariantsComponent } from './pages/catalog-variants/catalog-variants.component';
 import { CatalogComponent } from './pages/catalog/catalog.component';
 import { ChannelsComponent } from './pages/channels/channels.component';
-import { CompareComponent } from './pages/compare/compare.component';
 import { CustomersComponent } from './pages/customers/customers.component';
 import { DashboardComponent } from './pages/dashboard/dashboard.component';
 import { HitlFeedbackComponent } from './pages/hitl-feedback/hitl-feedback.component';
 import { InboxComponent } from './pages/inbox/inbox.component';
+import { LlmAssistantComponent } from './pages/llm-assistant/llm-assistant.component';
 import { NotFoundComponent } from './pages/not-found/not-found.component';
 import { OrdersComponent } from './pages/orders/orders.component';
 import { RbacComponent } from './pages/rbac/rbac.component';
@@ -89,12 +90,12 @@ const routes: Routes = [
     }
   },
   {
-    path: 'compare',
-    component: CompareComponent,
+    path: 'llm-assistant',
+    component: LlmAssistantComponent,
     canActivate: [AuthGuard],
     data: {
-      title: 'So sánh M1 / M2 / M3',
-      subtitle: 'Khung module đối chiếu kết quả giữa các mô hình',
+      title: 'Trợ lý LLM & CSKH',
+      subtitle: 'Khung module chuẩn hóa slang & sinh câu hỏi CSKH',
       permissions: ['PERM_ORDER_EXTRACT']
     }
   },
@@ -204,6 +205,15 @@ const routes: Routes = [
     data: {
       title: 'Đổi mật khẩu',
       subtitle: 'Khung module cập nhật mật khẩu'
+    }
+  },
+  {
+    path: 'account/settings',
+    component: SettingsComponent,
+    canActivate: [AuthGuard],
+    data: {
+      title: 'Cài đặt LLM & API',
+      subtitle: 'Khung module cấu hình hệ thống'
     }
   },
 
