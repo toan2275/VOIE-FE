@@ -46,12 +46,6 @@ export const SIDEBAR_NAV_SECTIONS: SidebarNavSection[] = [
         requiredPermissions: ['PERM_POST_READ']
       },
       {
-        label: 'So sánh M1 / M2 / M3',
-        route: '/compare',
-        iconClass: 'fa-solid fa-code-compare',
-        requiredPermissions: ['PERM_ORDER_EXTRACT']
-      },
-      {
         label: 'Trợ lý LLM & CSKH',
         route: '/llm-assistant',
         iconClass: 'fa-solid fa-wand-magic-sparkles',

@@ -49,16 +49,7 @@ describe('ExtractionService', () => {
     const req = httpMock.expectOne(`${BaseURL.API_URL}extract-turns`);
     expect(req.request.method).toBe('POST');
     expect(req.request.body.turns.length).toBe(2);
-    req.flush({ success: true, message: 'OK', data: {} });
-  });
-
-  it('should call POST /compare with text and use_llm flag', () => {
-    service.compareModels({ text: 'Ship 1 quần jean size 32', use_llm: false }).subscribe();
-
-    const req = httpMock.expectOne(`${BaseURL.API_URL}compare`);
-    expect(req.request.method).toBe('POST');
-    expect(req.request.body.text).toBe('Ship 1 quần jean size 32');
-    expect(req.request.body.use_llm).toBeFalse();
+    expect(req.request.body.method).toBe('M3_hybrid_ner_norm');
     req.flush({ success: true, message: 'OK', data: {} });
   });
 });

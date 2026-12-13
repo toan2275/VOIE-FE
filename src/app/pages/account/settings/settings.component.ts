@@ -16,7 +16,7 @@ export class SettingsComponent {
   ];
 
   readonly features: ScaffoldFeatureItem[] = [
-    { title: 'Cấu hình LLM & Extraction mặc định', description: 'Lưu tùy chọn M1/M2/M3, provider Gemini/OpenAI và API key cục bộ.', phase: 'Skeleton' },
+    { title: 'Cấu hình Engine M3 & LLM mặc định', description: 'Dùng engine M3_hybrid_ner_norm mặc định, tùy chọn provider Gemini/OpenAI và API key cục bộ.', phase: 'Skeleton' },
     { title: 'Kiểm tra kết nối Backend', description: 'Xác minh endpoint BaseURL.API_URL và trạng thái hệ thống.', phase: 'Skeleton' }
   ];
 

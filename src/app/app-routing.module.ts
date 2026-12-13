@@ -10,7 +10,6 @@ import { BenchmarksComponent } from './pages/benchmarks/benchmarks.component';
 import { CatalogVariantsComponent } from './pages/catalog-variants/catalog-variants.component';
 import { CatalogComponent } from './pages/catalog/catalog.component';
 import { ChannelsComponent } from './pages/channels/channels.component';
-import { CompareComponent } from './pages/compare/compare.component';
 import { CustomersComponent } from './pages/customers/customers.component';
 import { DashboardComponent } from './pages/dashboard/dashboard.component';
 import { HitlFeedbackComponent } from './pages/hitl-feedback/hitl-feedback.component';
@@ -88,16 +87,6 @@ const routes: Routes = [
       title: 'Bài đăng & Bình luận AI',
       subtitle: 'Khung module bài đăng bán áo và phản hồi bình luận AI',
       permissions: ['PERM_POST_READ']
-    }
-  },
-  {
-    path: 'compare',
-    component: CompareComponent,
-    canActivate: [AuthGuard],
-    data: {
-      title: 'So sánh M1 / M2 / M3',
-      subtitle: 'Khung module đối chiếu kết quả giữa các mô hình',
-      permissions: ['PERM_ORDER_EXTRACT']
     }
   },
   {

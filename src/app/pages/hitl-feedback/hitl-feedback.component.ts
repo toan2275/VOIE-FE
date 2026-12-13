@@ -17,8 +17,8 @@ export class HitlFeedbackComponent {
   ];
 
   readonly features: ScaffoldFeatureItem[] = [
-    { title: 'Thu thập Phản hồi Sửa sai (Active Learning)', description: 'Lưu tự động các trường CSKH phải chỉnh sửa lại khi duyệt đơn để phát hiện điểm yếu của M2/M3.', phase: 'Skeleton' },
-    { title: 'Xuất Dataset JSONL để Huấn luyện lại', description: 'Đánh dấu và export các mẫu chuẩn hóa phục vụ tái huấn luyện Averaged Perceptron / NER.', phase: 'Skeleton' }
+    { title: 'Thu thập Phản hồi Sửa sai (Active Learning)', description: 'Lưu tự động các trường CSKH phải chỉnh sửa lại khi duyệt đơn để phát hiện điểm yếu của M3.', phase: 'Skeleton' },
+    { title: 'Xuất Dataset JSONL để Huấn luyện lại', description: 'Đánh dấu và export các mẫu chuẩn hóa phục vụ tái huấn luyện mô hình M3 Hybrid NER.', phase: 'Skeleton' }
   ];
 
   constructor(
