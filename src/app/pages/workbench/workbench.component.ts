@@ -1,45 +1,995 @@
-import { Component } from '@angular/core';
-import { ExtractionService } from '../../service/ExtractionService/extraction.service';
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Subject, takeUntil } from 'rxjs';
+import {
+  CreateConversationRequest,
+  UpdateConversationStatusRequest
+} from '../../dto/request/Conversation/ConversationRequest';
+import { LlmOptionsRequest } from '../../dto/request/Extraction/LlmOptionsRequest';
+import {
+  CreateDraftOrderRequest,
+  DraftOrderItemRequest,
+  EvidenceSpanRequest
+} from '../../dto/request/Order/DraftOrderRequest';
+import { ProductResponse } from '../../dto/response/Catalog/CatalogResponse';
+import {
+  ConversationAiWorkspaceResponse,
+  ConversationMessageResponse,
+  ConversationSessionResponse
+} from '../../dto/response/Conversation/ConversationInboxResponse';
+import { CustomerResponse } from '../../dto/response/Customer/CustomerResponse';
+import {
+  ConversationAiAssistResponse,
+  FieldResultResponse,
+  LlmPreprocessResponse,
+  MultiTurnExtractResponse,
+  ProductAdviceItemResponse,
+  TurnExtractionResponse
+} from '../../dto/response/Extraction/ExtractionResponse';
+import { LlmStatusResponse } from '../../dto/response/Health/HealthResponse';
+import { DraftOrderResponse } from '../../dto/response/Order/DraftOrderResponse';
+import { ConversationStatus } from '../../helper/enums/ConversationStatus';
+import { EntityLabel } from '../../helper/enums/EntityLabel';
+import { FieldStatus } from '../../helper/enums/FieldStatus';
+import { MessageSenderType } from '../../helper/enums/MessageSenderType';
+import {
+  UiErrorState,
+  emptyUiError,
+  formatVnd,
+  toUiError
+} from '../../helper/catalog-utils';
+import { CatalogService } from '../../service/CatalogService/catalog.service';
+import { ConversationInboxService } from '../../service/ConversationService/conversation-inbox.service';
+import { CustomerService } from '../../service/CustomerService/customer.service';
+import { DraftOrderService } from '../../service/DraftOrderService/draft-order.service';
+import { LlmService } from '../../service/LlmService/llm.service';
 import { ApiErrorService } from '../../service/SystemService/api-error.service';
-import { ScaffoldEndpointItem, ScaffoldFeatureItem } from '../../share/module-scaffold/module-scaffold.component';
+import { ToastrService } from '../../service/SystemService/toastr.service';
+import { VoiePreferencesService } from '../../service/SystemService/voie-preferences.service';
+
+export interface EditableOrderLine {
+  sku: string;
+  variant_id: string | null;
+  category_code: string | null;
+  raw_product_text: string;
+  color: string;
+  size: string;
+  quantity: number | null;
+  unit_price_vnd: number | null;
+  sku_status: FieldStatus;
+  out_of_stock: boolean;
+  stock_warning: string | null;
+}
 
 @Component({
   selector: 'app-workbench',
-  templateUrl: './workbench.component.html'
+  templateUrl: './workbench.component.html',
+  styleUrls: ['./workbench.component.css']
 })
-export class WorkbenchComponent {
-  pingLoading = false;
-  pingResult = '';
-
-  readonly endpoints: ScaffoldEndpointItem[] = [
-    { method: 'POST', path: '/api/v1/extract', purpose: 'Trích xuất thông tin đơn hàng từ 1 tin nhắn', permission: 'PERM_ORDER_EXTRACT' },
-    { method: 'POST', path: '/api/v1/extract-turns', purpose: 'Gộp hội thoại đa lượt kiểu Pancake (đổi ý, thêm dòng)', permission: 'PERM_ORDER_EXTRACT' },
-    { method: 'GET', path: '/api/v1/samples', purpose: 'Lấy bộ mẫu hội thoại & quick samples', permission: 'Public' }
+export class WorkbenchComponent implements OnInit, OnDestroy {
+  readonly formatCurrency = formatVnd;
+  readonly fieldDisplayOrder: Array<{ key: string; label: string }> = [
+    { key: 'ITEM', label: 'Sản phẩm' },
+    { key: 'ATTR_COLOR', label: 'Màu sắc' },
+    { key: 'ATTR_SIZE', label: 'Size' },
+    { key: 'QTY', label: 'Số lượng' },
+    { key: 'NAME', label: 'Người nhận' },
+    { key: 'PHONE', label: 'SĐT' },
+    { key: 'ADDR', label: 'Địa chỉ' },
+    { key: 'TIME', label: 'Giao hàng' },
+    { key: 'PRICE_NOTE', label: 'Ghi chú giá' }
   ];
 
-  readonly features: ScaffoldFeatureItem[] = [
-    { title: 'Khung hội thoại đa lượt Pancake', description: 'Tích chọn lượt tin nhắn khách hàng và chạy pipeline gộp trạng thái.', phase: 'Skeleton' },
-    { title: 'Tô sáng bằng chứng & Form chốt đơn HITL', description: 'Hiển thị offset thực thể và cho phép nhân viên xác nhận trước khi lưu.', phase: 'Skeleton' }
-  ];
+  // Global status & LLM config
+  llmStatus: LlmStatusResponse | null = null;
+  useLlm = false;
+  selectedLlmProvider: 'auto' | 'gemini' | 'openai' | 'offline' = 'auto';
+  autoAnalyzeOnCustomerMsg = true;
+
+  // Catalog reference for manual draft-order selection
+  catalogProducts: ProductResponse[] = [];
+
+  // Zone 1: Customers / Conversations list
+  loadingConversations = false;
+  conversationsError: UiErrorState = emptyUiError();
+  conversations: ConversationSessionResponse[] = [];
+  searchKeyword = '';
+  statusFilter: ConversationStatus | '' = '';
+
+  // Active thread (Zone 2)
+  loadingThread = false;
+  activeConversation: ConversationSessionResponse | null = null;
+  selectedMessageIds = new Set<string>();
+  composerSender: MessageSenderType = 'STAFF';
+  composerText = '';
+  sendingMessage = false;
+
+  // Create conversation session modal
+  createModalOpen = false;
+  creatingConversation = false;
+  newCustomerName = '';
+  newChannel = 'PANCAKE';
+  newInitialMessage = '';
+
+  // Zone 3: AI Hỗ Trợ (LLM Assist + M3 Hybrid Extraction + Collapsible M2 Normalizer)
+  analyzingAi = false;
+  aiError: UiErrorState = emptyUiError();
+  llmAssist: ConversationAiAssistResponse | null = null;
+  m3Extraction: MultiTurnExtractResponse | null = null;
+  quickQuestionLoadingField: string | null = null;
+  quickSuggestedQuestion: string | null = null;
+  quickQuestionProvider: string | null = null;
+
+  // Collapsible M2 Normalizer & Offset Alignment Map drawer
+  normalizerOpen = false;
+  normalizerInput = '';
+  normalizerLoading = false;
+  normalizerResult: LlmPreprocessResponse | null = null;
+
+  // Zone 4: Editable Draft Order & CRM Lookup
+  matchedCrmCustomer: CustomerResponse | null = null;
+  lookingUpCrm = false;
+  savingOrder = false;
+  lastSavedOrder: DraftOrderResponse | null = null;
+  orderSaveError: UiErrorState = emptyUiError();
+
+  draftCustomerName = '';
+  draftPhone = '';
+  draftShippingAddress = '';
+  draftDeliveryTime = '';
+  draftPriceNote = '';
+  draftOrderNote = '';
+  draftLines: EditableOrderLine[] = [];
+
+  private crmLookupTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly destroy$ = new Subject<void>();
 
   constructor(
-    private extractionService: ExtractionService,
-    private apiError: ApiErrorService
+    private conversationService: ConversationInboxService,
+    private llmService: LlmService,
+    private draftOrderService: DraftOrderService,
+    private customerService: CustomerService,
+    private catalogService: CatalogService,
+    private preferencesService: VoiePreferencesService,
+    private apiError: ApiErrorService,
+    private toastr: ToastrService
   ) {}
 
-  onTestConnection(): void {
-    this.pingLoading = true;
-    this.extractionService
-      .extractSingle({ text: 'Cho 1 áo thun trắng size M', method: 'M3_hybrid_ner_norm', use_llm: false })
+  ngOnInit(): void {
+    const prefs = this.preferencesService.getPreferences();
+    this.selectedLlmProvider = prefs.llmProvider || 'auto';
+    this.loadInitialWorkspace();
+  }
+
+  ngOnDestroy(): void {
+    if (this.crmLookupTimer) {
+      clearTimeout(this.crmLookupTimer);
+    }
+    this.destroy$.next();
+    this.destroy$.complete();
+  }
+
+  loadInitialWorkspace(): void {
+    this.loadLlmStatus();
+    this.loadCatalogProducts();
+    this.loadConversations(true);
+  }
+
+  loadLlmStatus(): void {
+    this.llmService
+      .getStatus()
+      .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (res) => {
-          this.pingLoading = false;
-          this.pingResult = `POST /api/v1/extract (skeleton) OK — status: ${res.data?.order_status || 'SKELETON'}.`;
+          this.llmStatus = res.data || null;
+          if (this.llmStatus && (this.llmStatus.gemini_configured || this.llmStatus.openai_configured)) {
+            this.useLlm = false; // Default fast deterministic + optional toggle by staff
+          }
         },
-        error: (err) => {
-          this.pingLoading = false;
-          this.pingResult = this.apiError.normalize(err, 'Không kết nối được /api/v1/extract').message;
+        error: () => {
+          this.llmStatus = null;
         }
       });
+  }
+
+  loadCatalogProducts(): void {
+    this.catalogService
+      .searchProducts('', '', 0, 50, true)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (res) => {
+          this.catalogProducts = res.data?.content || [];
+        },
+        error: () => {
+          this.catalogProducts = [];
+        }
+      });
+  }
+
+  loadConversations(selectFirstIfNone = false): void {
+    this.loadingConversations = true;
+    this.conversationsError = emptyUiError();
+
+    this.conversationService
+      .getConversations(this.statusFilter, 0, 40, this.searchKeyword)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (res) => {
+          this.loadingConversations = false;
+          this.conversations = res.data?.content || [];
+          const activeId = this.activeConversation?.id;
+          if (activeId && this.conversations.some((c) => c.id === activeId)) {
+            const summary = this.conversations.find((c) => c.id === activeId);
+            if (summary && this.activeConversation) {
+              this.activeConversation = { ...this.activeConversation, ...summary, messages: this.activeConversation.messages };
+            }
+          } else if (selectFirstIfNone && this.conversations.length > 0) {
+            this.selectConversation(this.conversations[0]);
+          }
+        },
+        error: (err) => {
+          this.loadingConversations = false;
+          this.conversationsError = toUiError(
+            this.apiError.normalize(err, 'Không tải được danh sách hội thoại Pancake')
+          );
+        }
+      });
+  }
+
+  onFilterStatusChange(status: ConversationStatus | ''): void {
+    this.statusFilter = status;
+    this.loadConversations(false);
+  }
+
+  onSearchSubmit(): void {
+    this.loadConversations(false);
+  }
+
+  selectConversation(session: ConversationSessionResponse): void {
+    this.loadingThread = true;
+    this.aiError = emptyUiError();
+    this.orderSaveError = emptyUiError();
+    this.quickSuggestedQuestion = null;
+    this.lastSavedOrder = null;
+
+    this.conversationService
+      .getConversationById(session.id)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (res) => {
+          this.loadingThread = false;
+          const detail = res.data;
+          if (!detail) {
+            return;
+          }
+          this.activeConversation = detail;
+          this.selectedMessageIds = new Set((detail.messages || []).map((m) => m.id));
+          this.composerSender = 'STAFF';
+          this.composerText = '';
+
+          if (detail.unread_count > 0) {
+            this.conversationService
+              .markAsRead(detail.id)
+              .pipe(takeUntil(this.destroy$))
+              .subscribe({
+                next: (readRes) => {
+                  if (readRes.data && this.activeConversation?.id === detail.id) {
+                    this.activeConversation = readRes.data;
+                    this.updateConversationSummaryInList(readRes.data);
+                  }
+                }
+              });
+          }
+
+          this.restoreOrRunAiForThread(detail);
+        },
+        error: (err) => {
+          this.loadingThread = false;
+          this.toastr.error(this.apiError.normalize(err, 'Không mở được hội thoại').message);
+        }
+      });
+  }
+
+  private restoreOrRunAiForThread(detail: ConversationSessionResponse): void {
+    const messages = detail.messages || [];
+    if (messages.length === 0) {
+      this.llmAssist = null;
+      this.m3Extraction = null;
+      this.resetDraftForm(detail.customer_name);
+      return;
+    }
+
+    if (detail.last_extracted_json && detail.ai_suggested_reply) {
+      try {
+        const parsedM3 = JSON.parse(detail.last_extracted_json) as MultiTurnExtractResponse;
+        this.m3Extraction = parsedM3;
+        this.populateDraftFromM3(parsedM3, detail.customer_name);
+        // Still run lightweight assist endpoint only if user clicks or missing product advice
+        this.runAiAssist(true);
+        return;
+      } catch {
+        // Fall through to live analysis
+      }
+    }
+    this.runAiAssist(true);
+  }
+
+  runAiAssist(silent = false): void {
+    if (!this.activeConversation) {
+      return;
+    }
+    const messages = this.activeConversation.messages || [];
+    const targetIds = messages
+      .filter((m) => this.selectedMessageIds.size === 0 || this.selectedMessageIds.has(m.id))
+      .map((m) => m.id);
+
+    if (targetIds.length === 0) {
+      if (!silent) {
+        this.toastr.warning('Vui lòng chọn ít nhất 1 tin nhắn để AI phân tích.');
+      }
+      return;
+    }
+
+    this.analyzingAi = true;
+    this.aiError = emptyUiError();
+
+    this.conversationService
+      .runAiAssist(this.activeConversation.id, {
+        selected_message_ids: targetIds,
+        use_llm: this.useLlm && this.selectedLlmProvider !== 'offline',
+        llm: this.buildLlmOptions()
+      })
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (res) => {
+          this.analyzingAi = false;
+          const workspace: ConversationAiWorkspaceResponse | undefined = res.data;
+          if (!workspace) {
+            return;
+          }
+          this.activeConversation = workspace.conversation;
+          this.llmAssist = workspace.llm_assist;
+          this.m3Extraction = workspace.m3_extraction;
+          this.updateConversationSummaryInList(workspace.conversation);
+          this.populateDraftFromM3(workspace.m3_extraction, workspace.conversation.customer_name);
+
+          if (!silent) {
+            this.toastr.success('Đã cập nhật phân tích M3 & gợi ý trả lời LLM.');
+          }
+        },
+        error: (err) => {
+          this.analyzingAi = false;
+          this.aiError = toUiError(this.apiError.normalize(err, 'Không chạy được AI hỗ trợ'));
+        }
+      });
+  }
+
+  toggleTurnSelection(messageId: string): void {
+    if (this.selectedMessageIds.has(messageId)) {
+      this.selectedMessageIds.delete(messageId);
+    } else {
+      this.selectedMessageIds.add(messageId);
+    }
+  }
+
+  isTurnSelected(messageId: string): boolean {
+    return this.selectedMessageIds.has(messageId);
+  }
+
+  selectAllTurns(): void {
+    const msgs = this.activeConversation?.messages || [];
+    this.selectedMessageIds = new Set(msgs.map((m) => m.id));
+  }
+
+  insertSuggestedReplyToComposer(text?: string | null): void {
+    const content = (text || this.llmAssist?.suggested_reply || this.activeConversation?.ai_suggested_reply || '').trim();
+    if (!content) {
+      return;
+    }
+    this.composerSender = 'STAFF';
+    this.composerText = content;
+  }
+
+  sendSuggestedReplyImmediately(): void {
+    const content = (this.llmAssist?.suggested_reply || this.activeConversation?.ai_suggested_reply || '').trim();
+    if (!content || !this.activeConversation || this.sendingMessage) {
+      return;
+    }
+    this.postMessage(content, 'STAFF', true);
+  }
+
+  submitComposerMessage(): void {
+    const text = this.composerText.trim();
+    if (!text || !this.activeConversation || this.sendingMessage) {
+      return;
+    }
+    this.postMessage(text, this.composerSender, false);
+  }
+
+  private postMessage(text: string, senderType: MessageSenderType, isAiSuggested: boolean): void {
+    if (!this.activeConversation) {
+      return;
+    }
+    const convId = this.activeConversation.id;
+    this.sendingMessage = true;
+
+    this.conversationService
+      .appendMessage(convId, {
+        sender_type: senderType,
+        message_text: text,
+        is_ai_suggested: isAiSuggested
+      })
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (res) => {
+          this.sendingMessage = false;
+          const savedMsg: ConversationMessageResponse | undefined = res.data;
+          if (!savedMsg || !this.activeConversation) {
+            return;
+          }
+          const updatedMsgs = [...(this.activeConversation.messages || []), savedMsg];
+          this.activeConversation = {
+            ...this.activeConversation,
+            messages: updatedMsgs,
+            last_message_preview: savedMsg.message_text,
+            last_message_at: savedMsg.sent_at
+          };
+          this.selectedMessageIds.add(savedMsg.id);
+          if (text === this.composerText.trim()) {
+            this.composerText = '';
+          }
+          this.loadConversations(false);
+
+          if (senderType === 'CUSTOMER' && this.autoAnalyzeOnCustomerMsg) {
+            this.runAiAssist(true);
+          }
+        },
+        error: (err) => {
+          this.sendingMessage = false;
+          this.toastr.error(this.apiError.normalize(err, 'Không gửi được tin nhắn').message);
+        }
+      });
+  }
+
+  onConversationStatusChange(nextStatus: ConversationStatus): void {
+    if (!this.activeConversation) {
+      return;
+    }
+    const payload: UpdateConversationStatusRequest = { status: nextStatus };
+    this.conversationService
+      .updateStatus(this.activeConversation.id, payload)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (res) => {
+          if (res.data) {
+            this.activeConversation = res.data;
+            this.updateConversationSummaryInList(res.data);
+            this.toastr.success(`Đã chuyển trạng thái hội thoại sang ${this.getStatusLabel(nextStatus)}.`);
+          }
+        },
+        error: (err) => {
+          this.toastr.error(this.apiError.normalize(err, 'Không cập nhật được trạng thái').message);
+        }
+      });
+  }
+
+  // ─── Conversation Thread Creation Modal ──────────────────────────────────────
+  openCreateModal(): void {
+    this.newCustomerName = '';
+    this.newChannel = 'PANCAKE';
+    this.newInitialMessage = '';
+    this.createModalOpen = true;
+  }
+
+  closeCreateModal(): void {
+    this.createModalOpen = false;
+  }
+
+  createConversation(): void {
+    if (!this.newCustomerName.trim() || !this.newInitialMessage.trim()) {
+      this.toastr.warning('Vui lòng nhập tên khách hàng và tin nhắn mở đầu.');
+      return;
+    }
+    this.creatingConversation = true;
+    const payload: CreateConversationRequest = {
+      channel: this.newChannel,
+      customer_name: this.newCustomerName.trim(),
+      initial_message: this.newInitialMessage.trim()
+    };
+
+    this.conversationService
+      .createConversation(payload)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (res) => {
+          this.creatingConversation = false;
+          this.createModalOpen = false;
+          if (res.data) {
+            const created = res.data;
+            this.conversations = [created, ...this.conversations];
+            this.activeConversation = created;
+            this.selectedMessageIds = new Set((created.messages || []).map((m) => m.id));
+            this.lastSavedOrder = null;
+            this.toastr.success(`Đã tạo hội thoại với ${created.customer_name}.`);
+            this.runAiAssist(true);
+          }
+        },
+        error: (err) => {
+          this.creatingConversation = false;
+          this.toastr.error(this.apiError.normalize(err, 'Không tạo được phiên hội thoại').message);
+        }
+      });
+  }
+
+  // ─── Zone 3 Helpers: LLM + M3 + Normalizer ──────────────────────────────────
+  applyProductAdviceToOrder(advice: ProductAdviceItemResponse): void {
+    const existingIndex = this.draftLines.findIndex(
+      (line) =>
+        line.sku.toUpperCase() === advice.sku.toUpperCase() ||
+        (!line.sku && line.raw_product_text === 'Sản phẩm áo')
+    );
+    const nextLine: EditableOrderLine = {
+      sku: advice.sku,
+      variant_id: null,
+      category_code: advice.category_code,
+      raw_product_text: advice.product_name,
+      color: advice.color || '',
+      size: advice.size || '',
+      quantity: 1,
+      unit_price_vnd: advice.price_vnd ?? null,
+      sku_status: 'FOUND',
+      out_of_stock: advice.in_stock === false,
+      stock_warning: advice.in_stock === false ? advice.availability_note : null
+    };
+
+    if (existingIndex >= 0) {
+      this.draftLines[existingIndex] = {
+        ...this.draftLines[existingIndex],
+        ...nextLine,
+        quantity: this.draftLines[existingIndex].quantity || 1
+      };
+    } else {
+      this.draftLines = [...this.draftLines, nextLine];
+    }
+    this.toastr.info(`Đã đưa ${advice.sku} (${advice.product_name}) vào đơn hàng nháp.`);
+  }
+
+  suggestQuestionForField(fieldKey: string): void {
+    const field = this.m3Extraction?.fields?.[fieldKey];
+    if (!field) {
+      return;
+    }
+    this.quickQuestionLoadingField = fieldKey;
+    this.llmService
+      .suggestQuestion({
+        field: fieldKey,
+        status: field.status,
+        raw_value: field.value || undefined,
+        customer_name: this.draftCustomerName || this.activeConversation?.customer_name,
+        llm: this.buildLlmOptions()
+      })
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (res) => {
+          this.quickQuestionLoadingField = null;
+          if (res.data) {
+            this.quickSuggestedQuestion = res.data.question;
+            this.quickQuestionProvider = res.data.provider_used;
+          }
+        },
+        error: (err) => {
+          this.quickQuestionLoadingField = null;
+          this.toastr.error(this.apiError.normalize(err, 'Không sinh được câu hỏi gợi ý').message);
+        }
+      });
+  }
+
+  runNormalizerTool(): void {
+    const text = this.normalizerInput.trim();
+    if (!text) {
+      return;
+    }
+    this.normalizerLoading = true;
+    this.llmService
+      .normalize({
+        text,
+        use_llm: this.useLlm && this.selectedLlmProvider !== 'offline',
+        llm: this.buildLlmOptions()
+      })
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (res) => {
+          this.normalizerLoading = false;
+          this.normalizerResult = res.data || null;
+        },
+        error: (err) => {
+          this.normalizerLoading = false;
+          this.toastr.error(this.apiError.normalize(err, 'Lỗi chuẩn hóa văn bản').message);
+        }
+      });
+  }
+
+  // ─── Zone 4: Draft Order Form + CRM Lookup ──────────────────────────────────
+  private populateDraftFromM3(m3: MultiTurnExtractResponse, fallbackName: string): void {
+    const fields = m3.fields || {};
+    this.draftCustomerName = this.getFieldVal(fields['NAME']) || fallbackName || '';
+    const extractedPhone = this.getFieldVal(fields['PHONE']) || '';
+    this.draftPhone = extractedPhone;
+    this.draftShippingAddress = this.getFieldVal(fields['ADDR']) || '';
+    this.draftDeliveryTime = this.getFieldVal(fields['TIME']) || '';
+    this.draftPriceNote = this.getFieldVal(fields['PRICE_NOTE']) || '';
+    this.draftOrderNote = m3.cancel_intent_detected
+      ? '[CHÚ Ý] Khách có dấu hiệu hủy/hoãn đơn trong hội thoại — kiểm tra kỹ trước khi chốt.'
+      : '';
+
+    const items = m3.line_items || [];
+    if (items.length > 0) {
+      this.draftLines = items.map((item) => ({
+        sku: item.sku || '',
+        variant_id: item.variant_id || null,
+        category_code: item.category_code || null,
+        raw_product_text: item.raw_product_text || item.ITEM || 'Sản phẩm áo VOIE',
+        color: item.ATTR_COLOR || '',
+        size: item.ATTR_SIZE || '',
+        quantity: item.QTY ?? 1,
+        unit_price_vnd: item.unit_price_vnd ?? null,
+        sku_status: item.ITEM_STATUS || 'FOUND',
+        out_of_stock: Boolean(item.out_of_stock),
+        stock_warning: item.stock_warning || null
+      }));
+    } else {
+      this.draftLines = [
+        {
+          sku: '',
+          variant_id: null,
+          category_code: null,
+          raw_product_text: this.getFieldVal(fields['ITEM']) || '',
+          color: this.getFieldVal(fields['ATTR_COLOR']) || '',
+          size: this.getFieldVal(fields['ATTR_SIZE']) || '',
+          quantity: this.parseNumberOrNull(fields['QTY']?.normalized_value) ?? 1,
+          unit_price_vnd: null,
+          sku_status: fields['ITEM']?.status || 'MISSING',
+          out_of_stock: false,
+          stock_warning: null
+        }
+      ];
+    }
+
+    if (extractedPhone) {
+      this.scheduleCrmLookup(extractedPhone);
+    } else {
+      this.matchedCrmCustomer = null;
+    }
+  }
+
+  private resetDraftForm(fallbackName: string): void {
+    this.draftCustomerName = fallbackName || '';
+    this.draftPhone = '';
+    this.draftShippingAddress = '';
+    this.draftDeliveryTime = '';
+    this.draftPriceNote = '';
+    this.draftOrderNote = '';
+    this.draftLines = [];
+    this.matchedCrmCustomer = null;
+  }
+
+  onDraftPhoneChanged(phoneValue: string): void {
+    this.draftPhone = phoneValue;
+    this.scheduleCrmLookup(phoneValue);
+  }
+
+  private scheduleCrmLookup(rawPhone: string): void {
+    if (this.crmLookupTimer) {
+      clearTimeout(this.crmLookupTimer);
+    }
+    const cleaned = (rawPhone || '').replace(/[^0-9+]/g, '');
+    if (cleaned.length < 9) {
+      this.matchedCrmCustomer = null;
+      return;
+    }
+    this.crmLookupTimer = setTimeout(() => {
+      this.lookingUpCrm = true;
+      this.customerService
+        .getCustomers(cleaned, 0, 1)
+        .pipe(takeUntil(this.destroy$))
+        .subscribe({
+          next: (res) => {
+            this.lookingUpCrm = false;
+            const list = res.data?.content || [];
+            this.matchedCrmCustomer = list.length > 0 ? list[0] : null;
+          },
+          error: () => {
+            this.lookingUpCrm = false;
+            this.matchedCrmCustomer = null;
+          }
+        });
+    }, 250);
+  }
+
+  fillFromCrmCustomer(): void {
+    if (!this.matchedCrmCustomer) {
+      return;
+    }
+    if (this.matchedCrmCustomer.full_name) {
+      this.draftCustomerName = this.matchedCrmCustomer.full_name;
+    }
+    if (this.matchedCrmCustomer.default_address && !this.draftShippingAddress.trim()) {
+      this.draftShippingAddress = this.matchedCrmCustomer.default_address;
+    }
+    if (!this.draftPhone.trim()) {
+      this.draftPhone = this.matchedCrmCustomer.phone;
+    }
+    this.toastr.info('Đã điền thông tin từ hồ sơ khách quen CRM.');
+  }
+
+  addEmptyOrderLine(): void {
+    this.draftLines = [
+      ...this.draftLines,
+      {
+        sku: '',
+        variant_id: null,
+        category_code: null,
+        raw_product_text: '',
+        color: '',
+        size: '',
+        quantity: 1,
+        unit_price_vnd: null,
+        sku_status: 'MISSING',
+        out_of_stock: false,
+        stock_warning: null
+      }
+    ];
+  }
+
+  removeOrderLine(index: number): void {
+    this.draftLines = this.draftLines.filter((_, idx) => idx !== index);
+  }
+
+  onLineSkuSelected(line: EditableOrderLine, sku: string): void {
+    line.sku = sku;
+    const prod = this.catalogProducts.find((p) => p.sku === sku);
+    if (prod) {
+      line.raw_product_text = prod.name;
+      line.category_code = prod.category_code;
+      line.sku_status = 'FOUND';
+    }
+  }
+
+  get estimatedDraftTotalVnd(): number {
+    return this.draftLines.reduce((sum, line) => {
+      const qty = line.quantity && line.quantity > 0 ? line.quantity : 0;
+      const price = line.unit_price_vnd && line.unit_price_vnd > 0 ? line.unit_price_vnd : 0;
+      return sum + qty * price;
+    }, 0);
+  }
+
+  submitDraftOrder(): void {
+    if (!this.activeConversation) {
+      this.toastr.warning('Vui lòng chọn một phiên hội thoại trước.');
+      return;
+    }
+    const validLines = this.draftLines.filter(
+      (line) => line.raw_product_text.trim().length > 0 || line.sku.trim().length > 0
+    );
+    if (validLines.length === 0) {
+      this.toastr.warning('Đơn hàng nháp cần ít nhất 1 dòng sản phẩm.');
+      return;
+    }
+
+    const joinedRawMessage = this.buildJoinedConversationText();
+    const itemRequests: DraftOrderItemRequest[] = validLines.map((line) => ({
+      sku: line.sku.trim() || null,
+      variant_id: line.variant_id || null,
+      category_code: line.category_code || null,
+      raw_product_text: line.raw_product_text.trim() || line.sku.trim(),
+      quantity: line.quantity && line.quantity > 0 ? line.quantity : null,
+      unit_price_vnd: line.unit_price_vnd,
+      color: line.color.trim() || null,
+      size: line.size.trim() || null,
+      sku_status: line.sku.trim() ? 'FOUND' : line.sku_status
+    }));
+
+    const evidenceSpans = this.buildSafeEvidenceSpans(joinedRawMessage);
+
+    const payload: CreateDraftOrderRequest = {
+      raw_message: joinedRawMessage,
+      customer_name: this.draftCustomerName.trim() || null,
+      phone: this.draftPhone.trim() || null,
+      shipping_address: this.draftShippingAddress.trim() || null,
+      delivery_time: this.draftDeliveryTime.trim() || null,
+      price_note: this.draftPriceNote.trim() || null,
+      order_note: this.draftOrderNote.trim() || null,
+      extraction_engine: 'M3_hybrid_ner_norm',
+      source_conversation_id: this.activeConversation.id,
+      items: itemRequests,
+      evidence_spans: evidenceSpans
+    };
+
+    this.savingOrder = true;
+    this.orderSaveError = emptyUiError();
+
+    this.draftOrderService
+      .createDraftOrder(payload)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (res) => {
+          this.savingOrder = false;
+          this.lastSavedOrder = res.data || null;
+          if (this.lastSavedOrder && this.activeConversation) {
+            this.activeConversation = {
+              ...this.activeConversation,
+              status: 'CONVERTED_TO_ORDER',
+              linked_draft_order_id: this.lastSavedOrder.id,
+              linked_draft_order_code: this.lastSavedOrder.order_code,
+              unread_count: 0
+            };
+            this.updateConversationSummaryInList(this.activeConversation);
+            this.toastr.success(`Đã tạo đơn hàng nháp ${this.lastSavedOrder.order_code}!`);
+          }
+        },
+        error: (err) => {
+          this.savingOrder = false;
+          this.orderSaveError = toUiError(
+            this.apiError.normalize(err, 'Không lưu được đơn hàng nháp')
+          );
+        }
+      });
+  }
+
+  private buildJoinedConversationText(): string {
+    const msgs = (this.activeConversation?.messages || []).filter(
+      (m) => this.selectedMessageIds.size === 0 || this.selectedMessageIds.has(m.id)
+    );
+    const joined = msgs.map((m) => m.message_text.trim()).filter(Boolean).join('\n');
+    return joined || 'Đơn hàng tạo từ Pancake AI';
+  }
+
+  private buildSafeEvidenceSpans(rawMessage: string): EvidenceSpanRequest[] {
+    if (!this.m3Extraction?.turns?.length || !rawMessage) {
+      return [];
+    }
+    const validLabels = new Set<string>([
+      'ITEM',
+      'ATTR_COLOR',
+      'ATTR_SIZE',
+      'QTY',
+      'NAME',
+      'PHONE',
+      'ADDR',
+      'TIME',
+      'PRICE_NOTE'
+    ]);
+    const collected: EvidenceSpanRequest[] = [];
+    let searchCursor = 0;
+
+    for (const turn of this.m3Extraction.turns) {
+      for (const span of turn.spans || []) {
+        if (!validLabels.has(span.label) || !span.text || span.text.length > 500) {
+          continue;
+        }
+        const idx = rawMessage.indexOf(span.text, searchCursor);
+        const fallbackIdx = idx >= 0 ? idx : rawMessage.indexOf(span.text);
+        if (fallbackIdx >= 0 && fallbackIdx + span.text.length <= rawMessage.length) {
+          collected.push({
+            label: span.label as EntityLabel,
+            start_offset: fallbackIdx,
+            end_offset: fallbackIdx + span.text.length,
+            span_text: span.text,
+            confidence: span.confidence ?? 0.9
+          });
+          if (idx >= 0) {
+            searchCursor = idx + span.text.length;
+          }
+        }
+      }
+    }
+    return collected;
+  }
+
+  // ─── Presentation Helpers ───────────────────────────────────────────────────
+  private buildLlmOptions(): LlmOptionsRequest | undefined {
+    if (this.selectedLlmProvider === 'offline') {
+      return { provider: 'offline' };
+    }
+    if (this.selectedLlmProvider === 'auto') {
+      return this.preferencesService.buildLlmOptions();
+    }
+    return this.preferencesService.buildLlmOptions({ llmProvider: this.selectedLlmProvider });
+  }
+
+  private updateConversationSummaryInList(updated: ConversationSessionResponse): void {
+    const exists = this.conversations.some((c) => c.id === updated.id);
+    if (!exists) {
+      return;
+    }
+    this.conversations = this.conversations.map((c) =>
+      c.id === updated.id ? { ...c, ...updated } : c
+    );
+  }
+
+  getTurnExtraction(turnId: string): TurnExtractionResponse | null {
+    return this.m3Extraction?.turns?.find((t) => t.id === turnId) || null;
+  }
+
+  getFieldResult(key: string): FieldResultResponse | null {
+    return this.m3Extraction?.fields?.[key] || null;
+  }
+
+  getFieldStatusClass(status?: FieldStatus | null): string {
+    switch (status) {
+      case 'FOUND':
+        return 'badge-success';
+      case 'AMBIGUOUS':
+        return 'badge-warning';
+      case 'OUT_OF_CATALOG':
+        return 'badge-danger';
+      default:
+        return 'badge-draft';
+    }
+  }
+
+  getFieldStatusLabel(status?: FieldStatus | null): string {
+    switch (status) {
+      case 'FOUND':
+        return 'Đã tìm thấy';
+      case 'AMBIGUOUS':
+        return 'Mơ hồ';
+      case 'OUT_OF_CATALOG':
+        return 'Ngoài danh mục';
+      default:
+        return 'Còn thiếu';
+    }
+  }
+
+  getStatusBadgeClass(status?: ConversationStatus | null): string {
+    switch (status) {
+      case 'OPEN':
+        return 'badge-warning';
+      case 'IN_PROGRESS':
+        return 'badge-info';
+      case 'CONVERTED_TO_ORDER':
+        return 'badge-success';
+      case 'CLOSED':
+        return 'badge-draft';
+      default:
+        return 'badge-draft';
+    }
+  }
+
+  getStatusLabel(status?: ConversationStatus | null): string {
+    switch (status) {
+      case 'OPEN':
+        return 'Chờ phản hồi';
+      case 'IN_PROGRESS':
+        return 'Đang tư vấn';
+      case 'CONVERTED_TO_ORDER':
+        return 'Đã chốt đơn';
+      case 'CLOSED':
+        return 'Đã đóng';
+      default:
+        return 'Mở';
+    }
+  }
+
+  private getFieldVal(field?: FieldResultResponse): string {
+    if (!field || field.status === 'MISSING') {
+      return '';
+    }
+    if (field.normalized_value !== null && field.normalized_value !== undefined && typeof field.normalized_value !== 'object') {
+      const str = String(field.normalized_value).trim();
+      if (str && field.status === 'FOUND') {
+        return str;
+      }
+    }
+    return (field.value || '').trim();
+  }
+
+  private parseNumberOrNull(raw: unknown): number | null {
+    if (typeof raw === 'number' && Number.isFinite(raw)) {
+      return raw;
+    }
+    if (typeof raw === 'string' && /^\d+$/.test(raw.trim())) {
+      return Number(raw.trim());
+    }
+    return null;
   }
 }

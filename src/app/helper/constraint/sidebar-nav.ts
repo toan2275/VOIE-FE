@@ -28,28 +28,16 @@ export const SIDEBAR_NAV_SECTIONS: SidebarNavSection[] = [
     title: 'Kênh bán & AI',
     items: [
       {
-        label: 'Chốt đơn Pancake',
+        label: 'Pancake AI (Chat + LLM + M3)',
         route: '/workbench',
         iconClass: 'fa-solid fa-comments-dollar',
         requiredPermissions: ['PERM_ORDER_EXTRACT']
-      },
-      {
-        label: 'Hộp thư hội thoại',
-        route: '/inbox',
-        iconClass: 'fa-solid fa-inbox',
-        requiredPermissions: ['PERM_ORDER_READ']
       },
       {
         label: 'Bài đăng & Comment AI',
         route: '/sale-posts',
         iconClass: 'fa-solid fa-bullhorn',
         requiredPermissions: ['PERM_POST_READ']
-      },
-      {
-        label: 'Trợ lý LLM & CSKH',
-        route: '/llm-assistant',
-        iconClass: 'fa-solid fa-wand-magic-sparkles',
-        requiredPermissions: ['PERM_ORDER_EXTRACT']
       },
       {
         label: 'Dữ liệu HITL AI',
@@ -60,7 +48,7 @@ export const SIDEBAR_NAV_SECTIONS: SidebarNavSection[] = [
     ]
   },
   {
-    title: 'Đơn hàng & Khách hàng',
+    title: 'Đơn hàng & CRM',
     items: [
       {
         label: 'Đơn hàng nháp',
@@ -69,7 +57,7 @@ export const SIDEBAR_NAV_SECTIONS: SidebarNavSection[] = [
         requiredPermissions: ['PERM_ORDER_READ']
       },
       {
-        label: 'Khách hàng (CRM)',
+        label: 'Khách hàng CRM',
         route: '/customers',
         iconClass: 'fa-solid fa-address-book',
         requiredPermissions: ['PERM_ORDER_READ']
@@ -77,7 +65,7 @@ export const SIDEBAR_NAV_SECTIONS: SidebarNavSection[] = [
     ]
   },
   {
-    title: 'Catalog & Kho',
+    title: 'Catalog',
     items: [
       {
         label: 'Catalog áo Voie',
@@ -86,7 +74,7 @@ export const SIDEBAR_NAV_SECTIONS: SidebarNavSection[] = [
         requiredPermissions: ['PERM_CATALOG_READ']
       },
       {
-        label: 'Phân loại, Giá & Tồn kho',
+        label: 'Biến thể, Giá & Tồn kho',
         route: '/catalog-variants',
         iconClass: 'fa-solid fa-boxes-stacked',
         requiredPermissions: ['PERM_CATALOG_READ']

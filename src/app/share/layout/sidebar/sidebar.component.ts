@@ -30,7 +30,10 @@ export class SidebarComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
-    this.emitCollapsedState();
+    this.isCollapsed = !this.shouldExpand;
+    Promise.resolve().then(() => {
+      this.collapsedChange.emit(this.isCollapsed);
+    });
     this.authService.authState$
       .pipe(takeUntil(this.destroy$))
       .subscribe((state) => {

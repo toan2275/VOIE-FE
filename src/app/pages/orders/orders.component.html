@@ -1,15 +1,197 @@
-<app-module-scaffold
-  title="Đơn hàng nháp (Draft Orders)"
-  subtitle="Quản lý danh sách đơn hàng trích xuất, truy vết bằng chứng và phê duyệt HITL"
-  iconClass="fa-solid fa-file-invoice"
-  moduleBadge="DRAFT ORDERS & HITL"
-  backendStatus="Skeleton Ready"
-  controllerRef="DraftOrderController (/api/v1/orders)"
-  serviceRef="DraftOrderService"
-  entityRef="DraftOrder, DraftOrderItem, OrderEvidenceSpan"
-  [endpoints]="endpoints"
-  [features]="features"
-  [pingLoading]="pingLoading"
-  [pingResult]="pingResult"
-  (testConnection)="onTestConnection()"
-></app-module-scaffold>
+<div class="voie-page">
+  <section class="voie-page-header">
+    <div class="voie-page-header__left">
+      <div>
+        <h2 class="voie-page-title">
+          <i class="fa-solid fa-file-invoice orders-title-icon" aria-hidden="true"></i>
+          Đơn hàng nháp (Draft Orders)
+        </h2>
+        <p class="voie-page-subtitle">
+          Quản lý tập trung đơn hàng nháp trích xuất từ Pancake AI, kiểm tra bằng chứng và duyệt HITL.
+        </p>
+      </div>
+    </div>
+
+    <div class="voie-page-actions">
+      <span class="badge badge-indigo tabular-nums">Tổng: {{ totalElements }} đơn</span>
+      <a routerLink="/workbench" class="btn btn-primary btn-sm">
+        <i class="fa-solid fa-comments-dollar" aria-hidden="true"></i>
+        <span>Về Pancake AI</span>
+      </a>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="loadOrders()" [disabled]="loading">
+        <i class="fa-solid fa-rotate" [ngClass]="{ 'fa-spin': loading }" aria-hidden="true"></i>
+        <span>Làm mới</span>
+      </button>
+    </div>
+  </section>
+
+  <section class="voie-card">
+    <div class="orders-toolbar">
+      <div class="orders-tabs">
+        <button type="button" class="chip-btn" [class.is-active]="statusFilter === ''" (click)="onStatusFilterChange('')">
+          Tất cả
+        </button>
+        <button type="button" class="chip-btn" [class.is-active]="statusFilter === 'PENDING_REVIEW'" (click)="onStatusFilterChange('PENDING_REVIEW')">
+          Chờ duyệt
+        </button>
+        <button type="button" class="chip-btn" [class.is-active]="statusFilter === 'CONFIRMED'" (click)="onStatusFilterChange('CONFIRMED')">
+          Đã chốt đơn
+        </button>
+        <button type="button" class="chip-btn" [class.is-active]="statusFilter === 'REJECTED'" (click)="onStatusFilterChange('REJECTED')">
+          Từ chối
+        </button>
+        <button type="button" class="chip-btn" [class.is-active]="statusFilter === 'CANCELLED'" (click)="onStatusFilterChange('CANCELLED')">
+          Đã hủy
+        </button>
+      </div>
+    </div>
+
+    <div *ngIf="errorState.message" class="voie-alert voie-alert--error orders-alert">
+      <div class="voie-alert__content">
+        <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+        <span>{{ errorState.message }}</span>
+      </div>
+    </div>
+
+    <div *ngIf="loading" class="whs-loading">
+      <div class="whs-loading__spinner"></div>
+    </div>
+
+    <div *ngIf="!loading && orders.length === 0" class="voie-empty-state">
+      <i class="fa-regular fa-folder-open empty-icon" aria-hidden="true"></i>
+      <p>Chưa có đơn hàng nháp nào theo trạng thái đã chọn.</p>
+    </div>
+
+    <div class="table-responsive" *ngIf="!loading && orders.length > 0">
+      <table class="voie-table">
+        <thead>
+          <tr>
+            <th>Mã đơn</th>
+            <th>Khách hàng & SĐT</th>
+            <th>Sản phẩm</th>
+            <th>Tổng tiền</th>
+            <th>Trạng thái</th>
+            <th class="col-actions">Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let ord of orders">
+            <td>
+              <code>{{ ord.order_code }}</code>
+              <div class="sub-meta" *ngIf="ord.needs_manual_review">
+                <span class="badge badge-warning">Cần kiểm tra</span>
+              </div>
+            </td>
+            <td>
+              <strong>{{ ord.customer_name || 'Chưa rõ tên' }}</strong>
+              <div class="sub-meta">{{ ord.phone || 'Thiếu SĐT' }} • {{ ord.shipping_address || 'Thiếu địa chỉ' }}</div>
+            </td>
+            <td>
+              <div *ngFor="let item of ord.items" class="order-item-line">
+                <span>{{ item.quantity || '?' }}x {{ item.raw_product_text }}</span>
+                <span class="sub-meta" *ngIf="item.color || item.size">
+                  ({{ item.color || '?' }} / {{ item.size || '?' }})
+                </span>
+              </div>
+            </td>
+            <td class="tabular-nums">
+              <strong>{{ ord.total_amount_vnd ? formatCurrency(ord.total_amount_vnd) : '—' }}</strong>
+            </td>
+            <td>
+              <span class="badge" [ngClass]="getStatusBadgeClass(ord.status)">
+                {{ getStatusLabel(ord.status) }}
+              </span>
+            </td>
+            <td class="col-actions">
+              <div class="row-actions">
+                <button type="button" class="btn btn-secondary btn-sm" (click)="viewDetail(ord)">
+                  Chi tiết
+                </button>
+                <button
+                  *ngIf="canReview && ord.status === 'PENDING_REVIEW'"
+                  type="button"
+                  class="btn btn-outline-success btn-sm"
+                  (click)="openReviewModal(ord, 'CONFIRMED')">
+                  Chốt
+                </button>
+                <button
+                  *ngIf="canReview && ord.status === 'PENDING_REVIEW'"
+                  type="button"
+                  class="btn btn-outline-danger btn-sm"
+                  (click)="openReviewModal(ord, 'REJECTED')">
+                  Từ chối
+                </button>
+                <button
+                  *ngIf="canReview && (ord.status === 'PENDING_REVIEW' || ord.status === 'CONFIRMED')"
+                  type="button"
+                  class="btn btn-outline-warning btn-sm"
+                  (click)="openReviewModal(ord, 'CANCELLED')">
+                  Hủy đơn
+                </button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<!-- Order Detail Modal -->
+<div class="modal-backdrop" *ngIf="selectedOrder" (click)="closeDetail()">
+  <div class="modal-dialog" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <div>
+        <h3 class="modal-title">Chi tiết đơn hàng #{{ selectedOrder.order_code }}</h3>
+        <p class="modal-subtitle">Engine: {{ selectedOrder.extraction_engine || 'M3_hybrid_ner_norm' }}</p>
+      </div>
+      <button type="button" class="modal-close-btn" (click)="closeDetail()" aria-label="Đóng">
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <div>
+        <span class="form-label">Nội dung hội thoại gốc:</span>
+        <pre class="raw-msg-box">{{ selectedOrder.raw_message }}</pre>
+      </div>
+      <div class="sub-meta" *ngIf="selectedOrder.order_note">
+        <strong>Ghi chú:</strong> {{ selectedOrder.order_note }}
+      </div>
+      <div class="sub-meta" *ngIf="selectedOrder.cancel_reason">
+        <strong>Lý do hủy:</strong> {{ selectedOrder.cancel_reason }}
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" (click)="closeDetail()">Đóng</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- HITL Review Confirmation Modal -->
+<div class="modal-backdrop" *ngIf="reviewTargetOrder" (click)="closeReviewModal()">
+  <div class="modal-dialog modal-dialog--sm" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <div>
+        <h3 class="modal-title">{{ getStatusLabel(reviewTargetStatus) }} — #{{ reviewTargetOrder.order_code }}</h3>
+        <p class="modal-subtitle">Thao tác kiểm duyệt HITL có kiểm soát tồn kho &amp; khóa lạc quan (@Version).</p>
+      </div>
+      <button type="button" class="modal-close-btn" (click)="closeReviewModal()" aria-label="Đóng">
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Ghi chú kiểm duyệt / Lý do</label>
+        <textarea rows="3" class="form-control" [(ngModel)]="reviewNote" placeholder="VD: Đã gọi xác nhận địa chỉ với khách"></textarea>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" (click)="closeReviewModal()">Hủy</button>
+        <button type="button" class="btn btn-primary" (click)="submitReview()" [disabled]="reviewSubmitting">
+          {{ reviewSubmitting ? 'Đang xử lý...' : 'Xác nhận' }}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
