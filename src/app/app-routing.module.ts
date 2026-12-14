@@ -13,8 +13,6 @@ import { ChannelsComponent } from './pages/channels/channels.component';
 import { CustomersComponent } from './pages/customers/customers.component';
 import { DashboardComponent } from './pages/dashboard/dashboard.component';
 import { HitlFeedbackComponent } from './pages/hitl-feedback/hitl-feedback.component';
-import { InboxComponent } from './pages/inbox/inbox.component';
-import { LlmAssistantComponent } from './pages/llm-assistant/llm-assistant.component';
 import { NotFoundComponent } from './pages/not-found/not-found.component';
 import { OrdersComponent } from './pages/orders/orders.component';
 import { RbacComponent } from './pages/rbac/rbac.component';
@@ -64,20 +62,15 @@ const routes: Routes = [
     component: WorkbenchComponent,
     canActivate: [AuthGuard],
     data: {
-      title: 'Chốt đơn Pancake',
-      subtitle: 'Khung module trích xuất hội thoại đa lượt & HITL',
+      title: 'VOIE – Pancake AI',
+      subtitle: 'Tích hợp Hội thoại Pancake, Trợ lý LLM & CSKH, AI trích xuất M3 và Đơn hàng nháp',
       permissions: ['PERM_ORDER_EXTRACT']
     }
   },
   {
     path: 'inbox',
-    component: InboxComponent,
-    canActivate: [AuthGuard],
-    data: {
-      title: 'Hộp thư hội thoại đa kênh',
-      subtitle: 'Khung module quản lý phiên chat lưu DB',
-      permissions: ['PERM_ORDER_READ']
-    }
+    redirectTo: 'workbench',
+    pathMatch: 'full'
   },
   {
     path: 'sale-posts',
@@ -91,13 +84,8 @@ const routes: Routes = [
   },
   {
     path: 'llm-assistant',
-    component: LlmAssistantComponent,
-    canActivate: [AuthGuard],
-    data: {
-      title: 'Trợ lý LLM & CSKH',
-      subtitle: 'Khung module chuẩn hóa slang & sinh câu hỏi CSKH',
-      permissions: ['PERM_ORDER_EXTRACT']
-    }
+    redirectTo: 'workbench',
+    pathMatch: 'full'
   },
   {
     path: 'hitl-feedback',

@@ -1,15 +1,839 @@
-<app-module-scaffold
-  title="Chốt đơn Pancake (Extraction Workbench)"
-  subtitle="Trình trích xuất thực thể hội thoại đa lượt, bằng chứng spans và tạo đơn nháp HITL"
-  iconClass="fa-solid fa-comments-dollar"
-  moduleBadge="EXTRACTION WORKBENCH"
-  backendStatus="Skeleton Ready"
-  controllerRef="ExtractionController (/api/v1/extract, /extract-turns)"
-  serviceRef="ExtractionService"
-  entityRef="ExtractResponse, MultiTurnExtractResponse"
-  [endpoints]="endpoints"
-  [features]="features"
-  [pingLoading]="pingLoading"
-  [pingResult]="pingResult"
-  (testConnection)="onTestConnection()"
-></app-module-scaffold>
+<div class="pancake-workspace">
+  <!-- Top Workspace Bar -->
+  <section class="voie-page-header pancake-header">
+    <div class="voie-page-header__left">
+      <div class="pancake-header-icon">
+        <i class="fa-solid fa-comments-dollar" aria-hidden="true"></i>
+      </div>
+      <div>
+        <h2 class="voie-page-title">VOIE – Pancake AI</h2>
+        <p class="voie-page-subtitle">
+          Tích hợp Hội thoại Pancake • Trợ lý LLM & CSKH • AI trích xuất M3 • Đơn hàng nháp
+        </p>
+      </div>
+    </div>
+
+    <div class="voie-page-actions pancake-toolbar">
+      <span class="badge badge-indigo">M3 Hybrid NER + Lexicon</span>
+
+      <span
+        class="badge"
+        [ngClass]="
+          llmStatus?.gemini_configured || llmStatus?.openai_configured
+            ? 'badge-success'
+            : 'badge-warning'
+        ">
+        {{
+          llmStatus?.gemini_configured
+            ? 'Gemini Sẵn sàng'
+            : llmStatus?.openai_configured
+              ? 'OpenAI Sẵn sàng'
+              : 'Offline Rule Fallback'
+        }}
+      </span>
+
+      <label class="pancake-llm-toggle" title="Bật LLM để viết lại câu & gợi ý tự nhiên (luôn tự động fallback về rule nội bộ khi lỗi)">
+        <input type="checkbox" [(ngModel)]="useLlm" />
+        <span>Dùng LLM</span>
+      </label>
+
+      <select
+        class="form-control pancake-provider-select"
+        [(ngModel)]="selectedLlmProvider"
+        aria-label="Chọn nhà cung cấp LLM">
+        <option value="auto">Auto (ưu tiên cấu hình)</option>
+        <option value="gemini">Google Gemini</option>
+        <option value="openai">OpenAI</option>
+        <option value="offline">Chỉ Offline Rules</option>
+      </select>
+
+      <button type="button" class="btn btn-outline-primary btn-sm" (click)="openCreateModal()">
+        <i class="fa-solid fa-plus" aria-hidden="true"></i>
+        <span>Tạo hội thoại</span>
+      </button>
+
+      <button
+        type="button"
+        class="btn btn-primary btn-sm"
+        (click)="runAiAssist(false)"
+        [disabled]="!activeConversation || analyzingAi">
+        <i
+          class="fa-solid"
+          [ngClass]="analyzingAi ? 'fa-spinner fa-spin' : 'fa-wand-magic-sparkles'"
+          aria-hidden="true"></i>
+        <span>{{ analyzingAi ? 'Đang phân tích...' : 'Phân tích & Gợi ý AI' }}</span>
+      </button>
+
+      <button
+        type="button"
+        class="btn btn-secondary btn-sm"
+        (click)="loadConversations(false)"
+        [disabled]="loadingConversations"
+        title="Làm mới danh sách hội thoại">
+        <i class="fa-solid fa-rotate" [ngClass]="{ 'fa-spin': loadingConversations }" aria-hidden="true"></i>
+      </button>
+    </div>
+  </section>
+
+  <!-- 4-Zone Unified Pancake AI Workspace -->
+  <div class="pancake-grid-4">
+    <!-- ═══════════════ ZONE 1: KHÁCH HÀNG (HỘI THOẠI PANCAKE) ═══════════════ -->
+    <aside class="voie-card pancake-zone pancake-zone--customers">
+      <header class="voie-card-header pancake-zone-header">
+        <div>
+          <span class="zone-index">1. Khách hàng</span>
+          <h3 class="voie-card-title">Hộp thư Pancake</h3>
+        </div>
+        <span class="badge badge-draft tabular-nums">{{ conversations.length }} phiên</span>
+      </header>
+
+      <div class="zone-search-box">
+        <div class="search-input-wrap">
+          <i class="fa-solid fa-magnifying-glass search-icon-inline" aria-hidden="true"></i>
+          <input
+            type="text"
+            class="form-control form-control-compact"
+            placeholder="Tìm khách hàng, nội dung..."
+            [(ngModel)]="searchKeyword"
+            (keyup.enter)="onSearchSubmit()" />
+        </div>
+
+        <div class="status-chips">
+          <button
+            type="button"
+            class="chip-btn"
+            [class.is-active]="statusFilter === ''"
+            (click)="onFilterStatusChange('')">
+            Tất cả
+          </button>
+          <button
+            type="button"
+            class="chip-btn"
+            [class.is-active]="statusFilter === 'OPEN'"
+            (click)="onFilterStatusChange('OPEN')">
+            Chờ phản hồi
+          </button>
+          <button
+            type="button"
+            class="chip-btn"
+            [class.is-active]="statusFilter === 'IN_PROGRESS'"
+            (click)="onFilterStatusChange('IN_PROGRESS')">
+            Đang tư vấn
+          </button>
+          <button
+            type="button"
+            class="chip-btn"
+            [class.is-active]="statusFilter === 'CONVERTED_TO_ORDER'"
+            (click)="onFilterStatusChange('CONVERTED_TO_ORDER')">
+            Đã chốt đơn
+          </button>
+        </div>
+      </div>
+
+      <div *ngIf="conversationsError.message" class="voie-alert voie-alert--error zone-inline-alert">
+        <div class="voie-alert__content">
+          <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+          <span>{{ conversationsError.message }}</span>
+        </div>
+      </div>
+
+      <div class="zone-scroll-body">
+        <div *ngIf="loadingConversations && conversations.length === 0" class="zone-loading-stack">
+          <div class="voie-skeleton skeleton-thread"></div>
+          <div class="voie-skeleton skeleton-thread"></div>
+          <div class="voie-skeleton skeleton-thread"></div>
+        </div>
+
+        <div *ngIf="!loadingConversations && conversations.length === 0" class="voie-empty-state">
+          <i class="fa-regular fa-comments empty-icon" aria-hidden="true"></i>
+          <p>Chưa có hội thoại nào trong cơ sở dữ liệu.</p>
+          <button type="button" class="btn btn-outline-primary btn-sm mt-2" (click)="openCreateModal()">
+            + Tạo hội thoại mới
+          </button>
+        </div>
+
+        <button
+          *ngFor="let conv of conversations"
+          type="button"
+          class="thread-item"
+          [class.is-selected]="activeConversation?.id === conv.id"
+          (click)="selectConversation(conv)">
+          <div class="thread-item-top">
+            <div class="thread-name-group">
+              <span class="thread-customer-name">{{ conv.customer_name }}</span>
+              <span class="badge badge-draft channel-pill">{{ conv.channel }}</span>
+            </div>
+            <span *ngIf="conv.unread_count > 0" class="unread-badge tabular-nums">
+              {{ conv.unread_count }}
+            </span>
+          </div>
+
+          <p class="thread-preview">
+            {{ conv.last_message_preview || 'Chưa có tin nhắn' }}
+          </p>
+
+          <div class="thread-item-bottom">
+            <span class="badge" [ngClass]="getStatusBadgeClass(conv.status)">
+              {{ getStatusLabel(conv.status) }}
+            </span>
+            <span *ngIf="conv.linked_draft_order_code" class="badge badge-indigo">
+              #{{ conv.linked_draft_order_code }}
+            </span>
+          </div>
+        </button>
+      </div>
+    </aside>
+
+    <!-- ═══════════════ ZONE 2: HỘI THOẠI & GỢI Ý PHẢN HỒI ═══════════════ -->
+    <section class="voie-card pancake-zone pancake-zone--chat">
+      <header class="voie-card-header pancake-zone-header">
+        <div>
+          <span class="zone-index">2. Hội thoại</span>
+          <h3 class="voie-card-title">
+            {{ activeConversation?.customer_name || 'Chọn khách hàng để bắt đầu' }}
+          </h3>
+        </div>
+
+        <div class="chat-header-controls" *ngIf="activeConversation">
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm"
+            (click)="selectAllTurns()"
+            title="Chọn toàn bộ lượt chat để phân tích">
+            Chọn hết ({{ activeConversation.messages?.length || 0 }})
+          </button>
+
+          <select
+            class="form-control form-control-compact status-select"
+            [ngModel]="activeConversation.status"
+            (ngModelChange)="onConversationStatusChange($event)"
+            aria-label="Trạng thái hội thoại">
+            <option value="OPEN">Chờ phản hồi (OPEN)</option>
+            <option value="IN_PROGRESS">Đang tư vấn (IN_PROGRESS)</option>
+            <option value="CONVERTED_TO_ORDER">Đã chốt đơn</option>
+            <option value="CLOSED">Đã đóng</option>
+          </select>
+        </div>
+      </header>
+
+      <div *ngIf="!activeConversation" class="voie-empty-state zone-center-empty">
+        <i class="fa-regular fa-comment-dots empty-icon" aria-hidden="true"></i>
+        <p>Chọn một cuộc hội thoại bên trái hoặc nhấn <strong>+ Tạo hội thoại</strong> để tiếp nhận khách hàng.</p>
+      </div>
+
+      <ng-container *ngIf="activeConversation">
+        <div class="zone-scroll-body chat-stream">
+          <div *ngIf="loadingThread" class="whs-loading">
+            <div class="whs-loading__spinner"></div>
+          </div>
+
+          <div
+            *ngFor="let msg of activeConversation.messages || []"
+            class="chat-turn-row"
+            [class.is-staff]="msg.sender_type === 'STAFF'"
+            [class.is-system]="msg.sender_type === 'SYSTEM'">
+            <div class="chat-turn-meta">
+              <label class="turn-checkbox" title="Bao gồm lượt này khi phân tích AI">
+                <input
+                  type="checkbox"
+                  [checked]="isTurnSelected(msg.id)"
+                  (change)="toggleTurnSelection(msg.id)" />
+                <span class="turn-sender">
+                  {{ msg.sender_type === 'STAFF' ? (msg.sender_name || 'Nhân viên') : msg.sender_name || activeConversation.customer_name }}
+                </span>
+              </label>
+
+              <span class="turn-role-tag" [ngClass]="msg.sender_type === 'STAFF' ? 'is-staff' : 'is-customer'">
+                {{ msg.sender_type }}
+              </span>
+
+              <span *ngIf="msg.is_ai_suggested" class="badge badge-indigo">LLM đề xuất</span>
+              <span *ngIf="msg.intent" class="badge badge-info">{{ msg.intent }}</span>
+            </div>
+
+            <div
+              class="chat-bubble"
+              [class.is-customer]="msg.sender_type === 'CUSTOMER'"
+              [class.is-staff]="msg.sender_type === 'STAFF'">
+              <p class="chat-bubble-text">{{ msg.message_text }}</p>
+
+              <!-- Extracted M3 evidence chips for this turn -->
+              <ng-container *ngIf="getTurnExtraction(msg.id) as turnEx">
+                <div class="turn-spans" *ngIf="turnEx.spans.length > 0">
+                  <span
+                    *ngFor="let span of turnEx.spans"
+                    class="span-chip"
+                    [ngClass]="'span-chip--' + span.status.toLowerCase()">
+                    <strong>{{ span.label }}:</strong> "{{ span.text }}"
+                  </span>
+                </div>
+              </ng-container>
+            </div>
+          </div>
+        </div>
+
+        <!-- Inline AI Suggested Reply Card (Wireframe: AI gợi ý trả lời) -->
+        <div
+          class="ai-reply-callout"
+          *ngIf="llmAssist?.suggested_reply || activeConversation.ai_suggested_reply">
+          <div class="ai-reply-callout__header">
+            <span class="badge badge-indigo">
+              <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
+              AI gợi ý trả lời ({{ llmAssist?.reply_mode || 'CSKH' }})
+            </span>
+            <span class="ai-provider-note">
+              {{ llmAssist?.provider_used || 'LLM đề xuất' }}
+            </span>
+          </div>
+          <p class="ai-reply-callout__text">
+            {{ llmAssist?.suggested_reply || activeConversation.ai_suggested_reply }}
+          </p>
+          <div class="ai-reply-callout__actions">
+            <button
+              type="button"
+              class="btn btn-outline-primary btn-sm"
+              (click)="insertSuggestedReplyToComposer()">
+              Chèn vào ô gửi
+            </button>
+            <button
+              type="button"
+              class="btn btn-primary btn-sm"
+              (click)="sendSuggestedReplyImmediately()"
+              [disabled]="sendingMessage">
+              <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
+              <span>Gửi ngay</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Chat Composer (Supports Staff reply OR Customer message logging) -->
+        <div class="chat-composer">
+          <div class="composer-role-tabs">
+            <button
+              type="button"
+              class="composer-role-btn"
+              [class.is-active]="composerSender === 'STAFF'"
+              (click)="composerSender = 'STAFF'">
+              Nhân viên trả lời (STAFF)
+            </button>
+            <button
+              type="button"
+              class="composer-role-btn"
+              [class.is-active]="composerSender === 'CUSTOMER'"
+              (click)="composerSender = 'CUSTOMER'">
+              Tin nhắn khách (CUSTOMER)
+            </button>
+            <label class="auto-analyze-check" *ngIf="composerSender === 'CUSTOMER'">
+              <input type="checkbox" [(ngModel)]="autoAnalyzeOnCustomerMsg" />
+              <span>Tự phân tích AI</span>
+            </label>
+          </div>
+
+          <div class="composer-input-row">
+            <textarea
+              rows="2"
+              class="form-control form-control-compact"
+              [placeholder]="
+                composerSender === 'STAFF'
+                  ? 'Nhập phản hồi gửi khách hàng...'
+                  : 'Nhập nội dung tin nhắn khách hàng gửi đến...'
+              "
+              [(ngModel)]="composerText"
+              (keydown.control.enter)="submitComposerMessage()"></textarea>
+            <button
+              type="button"
+              class="btn btn-primary"
+              (click)="submitComposerMessage()"
+              [disabled]="sendingMessage || !composerText.trim()">
+              <i class="fa-solid" [ngClass]="sendingMessage ? 'fa-spinner fa-spin' : 'fa-paper-plane'" aria-hidden="true"></i>
+              <span>Gửi</span>
+            </button>
+          </div>
+        </div>
+      </ng-container>
+    </section>
+
+    <!-- ═══════════════ ZONE 3: AI HỖ TRỢ (TRỢ LÝ LLM vs M3 NER) ═══════════════ -->
+    <section class="voie-card pancake-zone pancake-zone--ai">
+      <header class="voie-card-header pancake-zone-header">
+        <div>
+          <span class="zone-index">3. AI hỗ trợ</span>
+          <h3 class="voie-card-title">Trợ lý LLM & Trích xuất M3</h3>
+        </div>
+        <span
+          *ngIf="m3Extraction?.span_source_mode"
+          class="badge badge-draft"
+          title="Chế độ ánh xạ tọa độ span">
+          Offset: {{ m3Extraction?.span_source_mode }}
+        </span>
+      </header>
+
+      <div *ngIf="aiError.message" class="voie-alert voie-alert--error zone-inline-alert">
+        <div class="voie-alert__content">
+          <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+          <span>{{ aiError.message }}</span>
+        </div>
+      </div>
+
+      <div class="zone-scroll-body ai-panel-stack">
+        <!-- Block 3A: Trợ lý LLM (Tư vấn SP, Hiểu ý định, Tóm tắt, CSKH — KHÔNG tự chốt đơn) -->
+        <div class="ai-subpanel">
+          <div class="ai-subpanel-header">
+            <div class="ai-subpanel-title">
+              <i class="fa-solid fa-wand-magic-sparkles text-primary-icon" aria-hidden="true"></i>
+              <strong>Trợ lý LLM & CSKH</strong>
+            </div>
+            <span class="badge" [ngClass]="llmAssist ? 'badge-success' : 'badge-draft'">
+              {{ llmAssist ? llmAssist.provider_used : 'Chưa chạy' }}
+            </span>
+          </div>
+
+          <p class="role-boundary-caption">
+            {{
+              llmAssist?.role_boundary_note ||
+                'LLM hỗ trợ hiểu ý định, tư vấn sản phẩm từ Catalog và gợi ý phản hồi; không tự động tạo hay xác nhận đơn.'
+            }}
+          </p>
+
+          <ng-container *ngIf="llmAssist">
+            <div class="ai-kv-row">
+              <span class="ai-kv-label">Ý định khách:</span>
+              <span class="badge badge-info">{{ llmAssist.understood_intent_label }}</span>
+            </div>
+
+            <div class="ai-summary-box">
+              <span class="ai-kv-label">Tóm tắt hội thoại:</span>
+              <p>{{ llmAssist.conversation_summary }}</p>
+            </div>
+
+            <!-- Catalog Product Advice -->
+            <div class="product-advice-list" *ngIf="llmAssist.product_advice.length > 0">
+              <span class="ai-kv-label">Tư vấn sản phẩm & Tồn kho Catalog:</span>
+              <div *ngFor="let item of llmAssist.product_advice" class="advice-card">
+                <div class="advice-card-top">
+                  <div>
+                    <code>{{ item.sku }}</code>
+                    <strong class="advice-name">{{ item.product_name }}</strong>
+                  </div>
+                  <button
+                    type="button"
+                    class="btn btn-outline-primary btn-sm advice-add-btn"
+                    (click)="applyProductAdviceToOrder(item)">
+                    + Chọn vào đơn
+                  </button>
+                </div>
+                <div class="advice-card-meta">
+                  <span *ngIf="item.price_vnd">{{ formatCurrency(item.price_vnd) }}</span>
+                  <span class="badge" [ngClass]="item.in_stock === false ? 'badge-warning' : 'badge-success'">
+                    {{ item.availability_note }}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div *ngIf="llmAssist.fallback_reason" class="fallback-hint">
+              <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+              <span>{{ llmAssist.fallback_reason }}</span>
+            </div>
+          </ng-container>
+
+          <!-- Collapsible Module 2 Text Normalizer & Offset Alignment Map -->
+          <div class="normalizer-accordion">
+            <button
+              type="button"
+              class="accordion-toggle-btn"
+              (click)="normalizerOpen = !normalizerOpen">
+              <span>Công cụ chuẩn hóa Teencode (Module 2) & Offset Map</span>
+              <i
+                class="fa-solid"
+                [ngClass]="normalizerOpen ? 'fa-chevron-up' : 'fa-chevron-down'"
+                aria-hidden="true"></i>
+            </button>
+
+            <div *ngIf="normalizerOpen" class="normalizer-body">
+              <textarea
+                rows="2"
+                class="form-control form-control-compact"
+                [(ngModel)]="normalizerInput"
+                placeholder="Nhập nội dung tin nhắn cần chuẩn hóa..."></textarea>
+              <div class="normalizer-actions">
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-sm"
+                  (click)="runNormalizerTool()"
+                  [disabled]="normalizerLoading">
+                  {{ normalizerLoading ? 'Đang chuẩn hóa...' : 'Chạy chuẩn hóa M2' }}
+                </button>
+              </div>
+
+              <div *ngIf="normalizerResult" class="normalizer-output">
+                <div>
+                  <span class="ai-kv-label">Sau chuẩn hóa ({{ normalizerResult.provider_used }}):</span>
+                  <p class="normalized-preview">{{ normalizerResult.normalized_text }}</p>
+                </div>
+                <div *ngIf="normalizerResult.offset_map?.length" class="offset-map-list">
+                  <span class="ai-kv-label">Offset Alignment Map ({{ normalizerResult.offset_map?.length }} đoạn):</span>
+                  <div *ngFor="let seg of normalizerResult.offset_map | slice: 0:6" class="offset-seg-row">
+                    <code>Gốc [{{ seg.orig_start }},{{ seg.orig_end }}) → [{{ seg.norm_start }},{{ seg.norm_end }})</code>
+                    <span>{{ seg.rule }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Block 3B: AI trích xuất M3 (Structured Order Extraction) -->
+        <div class="ai-subpanel">
+          <div class="ai-subpanel-header">
+            <div class="ai-subpanel-title">
+              <i class="fa-solid fa-robot text-primary-icon" aria-hidden="true"></i>
+              <strong>AI trích xuất M3 (Structured NER)</strong>
+            </div>
+            <span class="badge" [ngClass]="m3Extraction ? 'badge-indigo' : 'badge-draft'">
+              {{ m3Extraction?.method || 'M3_hybrid_ner_norm' }}
+            </span>
+          </div>
+
+          <div *ngIf="m3Extraction?.cancel_intent_detected" class="voie-alert voie-alert--error">
+            <div class="voie-alert__content">
+              <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+              <span>Phát hiện ý định HỦY / HOÃN ĐƠN (CANCEL_INTENT) từ tin nhắn khách hàng!</span>
+            </div>
+          </div>
+
+          <div *ngIf="!m3Extraction" class="empty-ai-hint">
+            Nhấn <strong>Phân tích & Gợi ý AI</strong> để trích xuất thực thể từ hội thoại.
+          </div>
+
+          <ng-container *ngIf="m3Extraction">
+            <!-- Structured 9-Field Status Matrix -->
+            <div class="field-matrix">
+              <div *ngFor="let item of fieldDisplayOrder" class="field-row">
+                <ng-container *ngIf="getFieldResult(item.key) as fieldRes">
+                  <div class="field-row-top">
+                    <span class="field-label">{{ item.label }}</span>
+                    <div class="field-badges">
+                      <span class="badge" [ngClass]="getFieldStatusClass(fieldRes.status)">
+                        {{ getFieldStatusLabel(fieldRes.status) }}
+                      </span>
+                      <button
+                        *ngIf="fieldRes.status !== 'FOUND'"
+                        type="button"
+                        class="suggest-q-btn"
+                        (click)="suggestQuestionForField(item.key)"
+                        [disabled]="quickQuestionLoadingField === item.key"
+                        title="Sinh câu hỏi CSKH cho trường này">
+                        <i
+                          class="fa-solid"
+                          [ngClass]="quickQuestionLoadingField === item.key ? 'fa-spinner fa-spin' : 'fa-comment-medical'"
+                          aria-hidden="true"></i>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="field-value">
+                    {{ fieldRes.value || '—' }}
+                  </div>
+                  <div *ngIf="fieldRes.ambiguous_reason" class="field-ambiguous-reason">
+                    {{ fieldRes.ambiguous_reason }}
+                  </div>
+                </ng-container>
+              </div>
+            </div>
+
+            <!-- Field Quick Question Popover -->
+            <div *ngIf="quickSuggestedQuestion" class="quick-question-box">
+              <div class="quick-question-header">
+                <span class="badge badge-warning">Gợi ý hỏi bổ sung ({{ quickQuestionProvider }})</span>
+                <button
+                  type="button"
+                  class="btn btn-outline-primary btn-sm"
+                  (click)="insertSuggestedReplyToComposer(quickSuggestedQuestion)">
+                  Chèn trả lời
+                </button>
+              </div>
+              <p>{{ quickSuggestedQuestion }}</p>
+            </div>
+
+            <!-- Multi-turn Override History -->
+            <div *ngIf="m3Extraction.override_history.length > 0" class="override-box">
+              <span class="ai-kv-label">Lịch sử đổi ý qua nhiều lượt:</span>
+              <div *ngFor="let ov of m3Extraction.override_history" class="override-row">
+                <code>{{ ov.field }}</code>:
+                <span class="old-val">{{ ov.old_value }}</span> →
+                <strong>{{ ov.new_value }}</strong>
+                <span class="override-note" *ngIf="ov.turn_text">({{ ov.turn_text }})</span>
+              </div>
+            </div>
+
+            <!-- Conflict / Validation Warnings -->
+            <div
+              *ngIf="m3Extraction.conflict_warnings.length > 0 || m3Extraction.warnings.length > 0"
+              class="warnings-box">
+              <div
+                *ngFor="let w of m3Extraction.conflict_warnings"
+                class="voie-alert voie-alert--warning compact-alert">
+                <div class="voie-alert__content">
+                  <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+                  <span><strong>{{ w.field }}:</strong> {{ w.message }}</span>
+                </div>
+              </div>
+              <div
+                *ngFor="let w of m3Extraction.warnings"
+                class="voie-alert voie-alert--warning compact-alert">
+                <div class="voie-alert__content">
+                  <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+                  <span><strong>{{ w.field }}:</strong> {{ w.message }}</span>
+                </div>
+              </div>
+            </div>
+          </ng-container>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════ ZONE 4: ĐƠN HÀNG NHÁP (CHỈNH SỬA & LƯU DB) ═══════════════ -->
+    <section class="voie-card pancake-zone pancake-zone--draft">
+      <header class="voie-card-header pancake-zone-header">
+        <div>
+          <span class="zone-index">4. Đơn hàng nháp</span>
+          <h3 class="voie-card-title">Kiểm tra & Tạo đơn</h3>
+        </div>
+        <a routerLink="/orders" class="btn btn-secondary btn-sm">
+          <span>DS Đơn</span>
+          <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+        </a>
+      </header>
+
+      <div class="zone-scroll-body draft-order-body">
+        <div
+          *ngIf="lastSavedOrder || activeConversation?.linked_draft_order_code"
+          class="voie-alert voie-alert--success compact-alert">
+          <div class="voie-alert__content">
+            <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+            <span>
+              Đã lưu đơn nháp
+              <strong>#{{ lastSavedOrder?.order_code || activeConversation?.linked_draft_order_code }}</strong>
+              vào hệ thống.
+            </span>
+          </div>
+          <a routerLink="/orders" class="btn btn-outline-success btn-sm">Duyệt đơn</a>
+        </div>
+
+        <div *ngIf="orderSaveError.message" class="voie-alert voie-alert--error compact-alert">
+          <div class="voie-alert__content">
+            <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+            <span>{{ orderSaveError.message }}</span>
+          </div>
+        </div>
+
+        <!-- CRM Customer Match Alert -->
+        <div *ngIf="matchedCrmCustomer" class="voie-alert voie-alert--info compact-alert">
+          <div class="voie-alert__content">
+            <i class="fa-solid fa-user-check" aria-hidden="true"></i>
+            <div>
+              <strong>Khách quen CRM ({{ matchedCrmCustomer.tier }} • {{ matchedCrmCustomer.total_orders }} đơn):</strong>
+              <div>{{ matchedCrmCustomer.full_name || matchedCrmCustomer.phone }}</div>
+            </div>
+          </div>
+          <button type="button" class="btn btn-outline-primary btn-sm" (click)="fillFromCrmCustomer()">
+            Điền TT cũ
+          </button>
+        </div>
+
+        <!-- Line Items -->
+        <div class="draft-section-header">
+          <span class="ai-kv-label">Danh sách áo ({{ draftLines.length }} dòng)</span>
+          <button type="button" class="btn btn-outline-primary btn-sm" (click)="addEmptyOrderLine()">
+            + Thêm áo
+          </button>
+        </div>
+
+        <div *ngIf="draftLines.length === 0" class="empty-ai-hint">
+          Chưa có sản phẩm nào. Chạy AI hỗ trợ hoặc bấm <strong>+ Thêm áo</strong>.
+        </div>
+
+        <div *ngFor="let line of draftLines; let idx = index" class="draft-line-card">
+          <div class="draft-line-top">
+            <span class="badge" [ngClass]="line.out_of_stock ? 'badge-warning' : getFieldStatusClass(line.sku_status)">
+              {{ line.out_of_stock ? 'Hết tồn kho' : 'Dòng #' + (idx + 1) }}
+            </span>
+            <button
+              type="button"
+              class="remove-line-btn"
+              (click)="removeOrderLine(idx)"
+              aria-label="Xóa dòng sản phẩm">
+              <i class="fa-solid fa-trash" aria-hidden="true"></i>
+            </button>
+          </div>
+
+          <div class="draft-line-fields">
+            <select
+              class="form-control form-control-compact"
+              [ngModel]="line.sku"
+              (ngModelChange)="onLineSkuSelected(line, $event)">
+              <option value="">-- Chọn SKU Catalog --</option>
+              <option *ngFor="let p of catalogProducts" [value]="p.sku">
+                {{ p.sku }} — {{ p.name }}
+              </option>
+            </select>
+
+            <input
+              type="text"
+              class="form-control form-control-compact"
+              placeholder="Tên/Mô tả áo..."
+              [(ngModel)]="line.raw_product_text" />
+
+            <div class="line-grid-3">
+              <input
+                type="text"
+                class="form-control form-control-compact"
+                placeholder="Màu"
+                [(ngModel)]="line.color" />
+              <input
+                type="text"
+                class="form-control form-control-compact"
+                placeholder="Size"
+                [(ngModel)]="line.size" />
+              <input
+                type="number"
+                min="1"
+                class="form-control form-control-compact"
+                placeholder="SL"
+                [(ngModel)]="line.quantity" />
+            </div>
+
+            <div class="line-price-row">
+              <span class="price-label">Đơn giá (VNĐ):</span>
+              <input
+                type="number"
+                min="0"
+                step="1000"
+                class="form-control form-control-compact price-input"
+                placeholder="VD: 159000"
+                [(ngModel)]="line.unit_price_vnd" />
+            </div>
+
+            <div *ngIf="line.stock_warning" class="line-stock-warn">
+              {{ line.stock_warning }}
+            </div>
+          </div>
+        </div>
+
+        <!-- Recipient Info -->
+        <div class="draft-recipient-form">
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label compact-label">Khách hàng</label>
+              <input type="text" class="form-control form-control-compact" [(ngModel)]="draftCustomerName" placeholder="Tên người nhận" />
+            </div>
+            <div class="form-group">
+              <label class="form-label compact-label">Số điện thoại</label>
+              <input
+                type="text"
+                class="form-control form-control-compact"
+                [ngModel]="draftPhone"
+                (ngModelChange)="onDraftPhoneChanged($event)"
+                placeholder="0912345678" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label compact-label">Địa chỉ giao hàng</label>
+            <input
+              type="text"
+              class="form-control form-control-compact"
+              [(ngModel)]="draftShippingAddress"
+              placeholder="Số nhà, đường, phường/xã, quận/TP..." />
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label compact-label">Thời gian giao</label>
+              <input type="text" class="form-control form-control-compact" [(ngModel)]="draftDeliveryTime" placeholder="VD: chiều mai" />
+            </div>
+            <div class="form-group">
+              <label class="form-label compact-label">Ghi chú giá</label>
+              <input type="text" class="form-control form-control-compact" [(ngModel)]="draftPriceNote" placeholder="VD: freeship" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label compact-label">Ghi chú đơn hàng</label>
+            <textarea
+              rows="2"
+              class="form-control form-control-compact"
+              [(ngModel)]="draftOrderNote"
+              placeholder="Lưu ý đóng gói hoặc xác nhận khách..."></textarea>
+          </div>
+        </div>
+      </div>
+
+      <footer class="draft-order-footer">
+        <div class="draft-total-bar">
+          <span>Tạm tính:</span>
+          <strong class="tabular-nums">{{ formatCurrency(estimatedDraftTotalVnd) }}</strong>
+        </div>
+        <button
+          type="button"
+          class="btn btn-primary btn-full"
+          (click)="submitDraftOrder()"
+          [disabled]="savingOrder || !activeConversation || draftLines.length === 0">
+          <i class="fa-solid" [ngClass]="savingOrder ? 'fa-spinner fa-spin' : 'fa-file-invoice'" aria-hidden="true"></i>
+          <span>{{ savingOrder ? 'Đang lưu đơn...' : 'Tạo đơn hàng nháp' }}</span>
+        </button>
+      </footer>
+    </section>
+  </div>
+</div>
+
+<!-- ═══════════════ MODAL TẠO PHIÊN HỘI THOẠI MỚI ═══════════════ -->
+<div class="modal-backdrop" *ngIf="createModalOpen" (click)="closeCreateModal()">
+  <div class="modal-dialog" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <div>
+        <h3 class="modal-title">Tạo phiên hội thoại Pancake AI</h3>
+        <p class="modal-subtitle">
+          Lưu trực tiếp phiên hội thoại thực tế vào cơ sở dữ liệu để phân tích M3, gợi ý CSKH và lên đơn hàng nháp.
+        </p>
+      </div>
+      <button type="button" class="modal-close-btn" (click)="closeCreateModal()" aria-label="Đóng">
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label">Tên khách hàng <span class="req">*</span></label>
+          <input type="text" class="form-control" [(ngModel)]="newCustomerName" placeholder="Nhập tên khách hàng" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Kênh hội thoại</label>
+          <select class="form-control" [(ngModel)]="newChannel">
+            <option value="PANCAKE">PANCAKE</option>
+            <option value="FACEBOOK">FACEBOOK</option>
+            <option value="ZALO">ZALO</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Tin nhắn mở đầu của khách <span class="req">*</span></label>
+        <textarea rows="3" class="form-control" [(ngModel)]="newInitialMessage" placeholder="Nhập nội dung tin nhắn khách hàng..."></textarea>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" (click)="closeCreateModal()">Hủy</button>
+        <button
+          type="button"
+          class="btn btn-primary"
+          (click)="createConversation()"
+          [disabled]="creatingConversation">
+          <i class="fa-solid" [ngClass]="creatingConversation ? 'fa-spinner fa-spin' : 'fa-plus'" aria-hidden="true"></i>
+          <span>{{ creatingConversation ? 'Đang lưu...' : 'Tạo & Phân tích AI' }}</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
