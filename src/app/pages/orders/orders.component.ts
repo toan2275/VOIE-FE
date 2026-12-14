@@ -1,45 +1,167 @@
-import { Component } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Subject, takeUntil } from 'rxjs';
+import { DraftOrderResponse } from '../../dto/response/Order/DraftOrderResponse';
+import { OrderStatus } from '../../helper/enums/OrderStatus';
+import {
+  UiErrorState,
+  emptyUiError,
+  formatVnd,
+  toUiError
+} from '../../helper/catalog-utils';
+import { AuthService } from '../../service/AuthService/auth-service.service';
 import { DraftOrderService } from '../../service/DraftOrderService/draft-order.service';
 import { ApiErrorService } from '../../service/SystemService/api-error.service';
-import { ScaffoldEndpointItem, ScaffoldFeatureItem } from '../../share/module-scaffold/module-scaffold.component';
+import { ToastrService } from '../../service/SystemService/toastr.service';
 
 @Component({
   selector: 'app-orders',
-  templateUrl: './orders.component.html'
+  templateUrl: './orders.component.html',
+  styleUrls: ['./orders.component.css']
 })
-export class OrdersComponent {
-  pingLoading = false;
-  pingResult = '';
+export class OrdersComponent implements OnInit, OnDestroy {
+  readonly formatCurrency = formatVnd;
 
-  readonly endpoints: ScaffoldEndpointItem[] = [
-    { method: 'GET', path: '/api/v1/orders', purpose: 'Danh sách đơn hàng nháp phân trang (lọc status)', permission: 'PERM_ORDER_READ' },
-    { method: 'GET', path: '/api/v1/orders/{id}', purpose: 'Chi tiết đơn hàng nháp, items & evidence spans', permission: 'PERM_ORDER_READ' },
-    { method: 'POST', path: '/api/v1/orders', purpose: 'Tạo đơn hàng nháp từ kết quả trích xuất', permission: 'PERM_ORDER_CREATE' },
-    { method: 'PATCH', path: '/api/v1/orders/{id}/review', purpose: 'Xác nhận (CONFIRMED) hoặc từ chối (REJECTED) HITL', permission: 'PERM_ORDER_REVIEW' }
-  ];
+  loading = false;
+  errorState: UiErrorState = emptyUiError();
+  orders: DraftOrderResponse[] = [];
+  statusFilter: OrderStatus | '' = '';
+  page = 0;
+  size = 20;
+  totalElements = 0;
 
-  readonly features: ScaffoldFeatureItem[] = [
-    { title: 'Hàng đợi duyệt đơn HITL', description: 'Lọc theo PENDING_REVIEW, CONFIRMED, REJECTED và xem câu gốc + evidence spans.', phase: 'Skeleton' },
-    { title: 'Cập nhật & Xuất phiếu đơn', description: 'Chỉnh sửa SĐT, địa chỉ, SKU, số lượng trước khi xác nhận giao vận.', phase: 'Skeleton' }
-  ];
+  canReview = false;
+
+  selectedOrder: DraftOrderResponse | null = null;
+  reviewTargetOrder: DraftOrderResponse | null = null;
+  reviewTargetStatus: OrderStatus = 'CONFIRMED';
+  reviewNote = '';
+  reviewSubmitting = false;
+
+  private readonly destroy$ = new Subject<void>();
 
   constructor(
     private draftOrderService: DraftOrderService,
-    private apiError: ApiErrorService
+    private authService: AuthService,
+    private apiError: ApiErrorService,
+    private toastr: ToastrService
   ) {}
 
-  onTestConnection(): void {
-    this.pingLoading = true;
-    this.draftOrderService.getOrders('', 0, 10).subscribe({
-      next: (res) => {
-        this.pingLoading = false;
-        const count = res.data?.total_elements ?? 0;
-        this.pingResult = `GET /api/v1/orders (skeleton) OK — ${count} đơn hàng nháp.`;
-      },
-      error: (err) => {
-        this.pingLoading = false;
-        this.pingResult = this.apiError.normalize(err, 'Không truy cập được /api/v1/orders').message;
-      }
-    });
+  ngOnInit(): void {
+    this.authService.authState$
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(() => {
+        this.canReview = this.authService.hasAnyPermission(['PERM_ORDER_REVIEW']);
+      });
+    this.loadOrders();
+  }
+
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
+  }
+
+  loadOrders(): void {
+    this.loading = true;
+    this.errorState = emptyUiError();
+
+    this.draftOrderService
+      .getOrders(this.statusFilter, this.page, this.size)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (res) => {
+          this.loading = false;
+          this.orders = res.data?.content || [];
+          this.totalElements = res.data?.total_elements || 0;
+        },
+        error: (err) => {
+          this.loading = false;
+          this.errorState = toUiError(
+            this.apiError.normalize(err, 'Không tải được danh sách đơn hàng nháp')
+          );
+        }
+      });
+  }
+
+  onStatusFilterChange(status: OrderStatus | ''): void {
+    this.statusFilter = status;
+    this.page = 0;
+    this.loadOrders();
+  }
+
+  viewDetail(order: DraftOrderResponse): void {
+    this.selectedOrder = order;
+  }
+
+  closeDetail(): void {
+    this.selectedOrder = null;
+  }
+
+  openReviewModal(order: DraftOrderResponse, targetStatus: OrderStatus): void {
+    this.reviewTargetOrder = order;
+    this.reviewTargetStatus = targetStatus;
+    this.reviewNote = '';
+  }
+
+  closeReviewModal(): void {
+    this.reviewTargetOrder = null;
+  }
+
+  submitReview(): void {
+    if (!this.reviewTargetOrder) {
+      return;
+    }
+    this.reviewSubmitting = true;
+    const orderId = this.reviewTargetOrder.id;
+
+    this.draftOrderService
+      .reviewOrder(orderId, {
+        status: this.reviewTargetStatus,
+        note: this.reviewNote.trim() || undefined
+      })
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (res) => {
+          this.reviewSubmitting = false;
+          this.reviewTargetOrder = null;
+          const updated = res.data;
+          if (updated) {
+            this.orders = this.orders.map((o) => (o.id === updated.id ? updated : o));
+            if (this.selectedOrder?.id === updated.id) {
+              this.selectedOrder = updated;
+            }
+          }
+          this.toastr.success(`Đã cập nhật trạng thái đơn hàng sang ${this.getStatusLabel(this.reviewTargetStatus)}.`);
+        },
+        error: (err) => {
+          this.reviewSubmitting = false;
+          this.toastr.error(this.apiError.normalize(err, 'Không cập nhật được trạng thái đơn hàng').message);
+        }
+      });
+  }
+
+  getStatusBadgeClass(status: OrderStatus): string {
+    switch (status) {
+      case 'CONFIRMED':
+        return 'badge-success';
+      case 'REJECTED':
+        return 'badge-danger';
+      case 'CANCELLED':
+        return 'badge-draft';
+      default:
+        return 'badge-warning';
+    }
+  }
+
+  getStatusLabel(status: OrderStatus): string {
+    switch (status) {
+      case 'CONFIRMED':
+        return 'Đã chốt đơn';
+      case 'REJECTED':
+        return 'Từ chối';
+      case 'CANCELLED':
+        return 'Đã hủy';
+      default:
+        return 'Chờ duyệt';
+    }
   }
 }

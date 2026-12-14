@@ -1,15 +1,165 @@
-<app-module-scaffold
-  title="Khách hàng (CRM)"
-  subtitle="Danh bạ khách hàng theo số điện thoại, lịch sử đơn hàng và địa chỉ giao mặc định"
-  iconClass="fa-solid fa-address-book"
-  moduleBadge="CUSTOMERS CRM"
-  backendStatus="Skeleton Ready"
-  controllerRef="CustomerController (/api/v1/customers)"
-  serviceRef="CustomerService"
-  entityRef="Customer (customers)"
-  [endpoints]="endpoints"
-  [features]="features"
-  [pingLoading]="pingLoading"
-  [pingResult]="pingResult"
-  (testConnection)="onTestConnection()"
-></app-module-scaffold>
+<div class="voie-page">
+  <section class="voie-page-header">
+    <div class="voie-page-header__left">
+      <div>
+        <h2 class="voie-page-title">
+          <i class="fa-solid fa-address-book customers-title-icon" aria-hidden="true"></i>
+          Khách hàng (CRM)
+        </h2>
+        <p class="voie-page-subtitle">
+          Danh bạ khách hàng thực tế theo số điện thoại chuẩn hóa, phân hạng và lịch sử số đơn đã chốt.
+        </p>
+      </div>
+    </div>
+
+    <div class="voie-page-actions">
+      <span class="badge badge-indigo tabular-nums">Tổng: {{ totalElements }} khách hàng</span>
+      <button
+        *ngIf="canCreateCustomer"
+        type="button"
+        class="btn btn-primary btn-sm"
+        (click)="openCreateModal()">
+        <i class="fa-solid fa-plus" aria-hidden="true"></i>
+        <span>Thêm / Cập nhật KH</span>
+      </button>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="loadCustomers()" [disabled]="loading">
+        <i class="fa-solid fa-rotate" [ngClass]="{ 'fa-spin': loading }" aria-hidden="true"></i>
+        <span>Làm mới</span>
+      </button>
+    </div>
+  </section>
+
+  <section class="voie-card">
+    <div class="customers-toolbar">
+      <div class="customers-search-wrap">
+        <i class="fa-solid fa-magnifying-glass customers-search-icon" aria-hidden="true"></i>
+        <input
+          type="text"
+          class="form-control customers-search-input"
+          placeholder="Tìm theo tên khách hàng, số điện thoại hoặc mã CUST-..."
+          [(ngModel)]="keyword"
+          (keyup.enter)="onSearchSubmit()" />
+      </div>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="onSearchSubmit()">Tìm kiếm</button>
+    </div>
+
+    <div *ngIf="errorState.message" class="voie-alert voie-alert--error customers-alert">
+      <div class="voie-alert__content">
+        <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+        <span>{{ errorState.message }}</span>
+      </div>
+    </div>
+
+    <div *ngIf="loading" class="whs-loading">
+      <div class="whs-loading__spinner"></div>
+    </div>
+
+    <div *ngIf="!loading && customers.length === 0" class="voie-empty-state">
+      <i class="fa-regular fa-address-book empty-icon" aria-hidden="true"></i>
+      <p>Chưa có khách hàng nào trong cơ sở dữ liệu.</p>
+      <p class="empty-subtext">Hồ sơ khách hàng sẽ tự động được tạo khi nhân viên duyệt chốt đơn hoặc thêm trực tiếp tại đây.</p>
+    </div>
+
+    <div class="table-responsive" *ngIf="!loading && customers.length > 0">
+      <table class="voie-table">
+        <thead>
+          <tr>
+            <th>Mã KH</th>
+            <th>Họ tên &amp; Liên hệ</th>
+            <th>Địa chỉ mặc định</th>
+            <th class="col-center">Hạng</th>
+            <th class="col-center">Số đơn</th>
+            <th>Ghi chú CSKH</th>
+            <th class="col-actions" *ngIf="canCreateCustomer">Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let c of customers">
+            <td><code>{{ c.customer_code }}</code></td>
+            <td>
+              <strong>{{ c.full_name || 'Chưa cập nhật tên' }}</strong>
+              <div class="sub-meta">{{ c.phone }} <span *ngIf="c.email">• {{ c.email }}</span></div>
+            </td>
+            <td>{{ c.default_address || '—' }}</td>
+            <td class="col-center">
+              <span class="badge" [ngClass]="getTierBadgeClass(c.tier)">{{ c.tier }}</span>
+            </td>
+            <td class="col-center tabular-nums"><strong>{{ c.total_orders }}</strong></td>
+            <td>{{ c.note || '—' }}</td>
+            <td class="col-actions" *ngIf="canCreateCustomer">
+              <button type="button" class="btn btn-secondary btn-sm" (click)="openEditModal(c)">Sửa</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<!-- Create / Update Customer Modal -->
+<div class="modal-backdrop" *ngIf="modalOpen" (click)="closeModal()">
+  <div class="modal-dialog" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <div>
+        <h3 class="modal-title">Hồ sơ khách hàng CRM</h3>
+        <p class="modal-subtitle">Tự động chuẩn hóa SĐT (+84 → 0) và gộp trùng theo số điện thoại.</p>
+      </div>
+      <button type="button" class="modal-close-btn" (click)="closeModal()" aria-label="Đóng">
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <div *ngIf="formError.message" class="voie-alert voie-alert--error">
+        <div class="voie-alert__content">
+          <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+          <span>{{ formError.message }}</span>
+        </div>
+      </div>
+
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label">Số điện thoại <span class="req">*</span></label>
+          <input type="text" class="form-control" [(ngModel)]="formModel.phone" placeholder="09xxxxxxxx" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Họ tên khách hàng</label>
+          <input type="text" class="form-control" [(ngModel)]="formModel.full_name" placeholder="Nhập họ tên" />
+        </div>
+      </div>
+
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label">Email</label>
+          <input type="email" class="form-control" [(ngModel)]="formModel.email" placeholder="email@domain.com" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Hạng khách hàng</label>
+          <select class="form-control" [(ngModel)]="formModel.tier">
+            <option value="STANDARD">STANDARD</option>
+            <option value="RETURNING">RETURNING</option>
+            <option value="VIP">VIP</option>
+            <option value="RISK">RISK</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Địa chỉ giao mặc định</label>
+        <input type="text" class="form-control" [(ngModel)]="formModel.default_address" placeholder="Số nhà, đường, phường/xã, tỉnh/TP" />
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Ghi chú CSKH</label>
+        <textarea rows="2" class="form-control" [(ngModel)]="formModel.note" placeholder="Lưu ý đóng gói, form áo hay mặc..."></textarea>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" (click)="closeModal()">Hủy</button>
+        <button type="button" class="btn btn-primary" (click)="submitCustomer()" [disabled]="savingCustomer">
+          {{ savingCustomer ? 'Đang lưu...' : 'Lưu hồ sơ' }}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

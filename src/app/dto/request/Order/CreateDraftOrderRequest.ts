@@ -10,6 +10,7 @@ export interface CreateDraftOrderRequest {
   price_note?: string | null;
   order_note?: string | null;
   extraction_engine?: string | null;
+  source_conversation_id?: string | null;
   items: DraftOrderItemRequest[];
   evidence_spans?: EvidenceSpanRequest[];
 }
