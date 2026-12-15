@@ -1,5 +1,6 @@
 import { ConversationStatus } from '../../../helper/enums/ConversationStatus';
 import { MessageSenderType } from '../../../helper/enums/MessageSenderType';
+import { OrderStatus } from '../../../helper/enums/OrderStatus';
 import {
   ConversationAiAssistResponse,
   MultiTurnExtractResponse
@@ -26,6 +27,7 @@ export interface ConversationSessionResponse {
   assigned_to: string | null;
   linked_draft_order_id: string | null;
   linked_draft_order_code: string | null;
+  linked_draft_order_status?: OrderStatus | null;
   unread_count: number;
   last_message_preview: string | null;
   ai_summary: string | null;
