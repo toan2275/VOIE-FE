@@ -32,6 +32,19 @@ describe('ConversationInboxService', () => {
     req.flush({ success: true, message: 'OK', data: { content: [] } });
   });
 
+  it('should pass activeOnly=true when filtering active Pancake queue', () => {
+    service.getConversations('', 0, 40, undefined, true).subscribe();
+
+    const req = httpMock.expectOne(
+      (r) =>
+        r.url === `${BaseURL.API_URL}conversations-inbox` &&
+        !r.params.has('status') &&
+        r.params.get('activeOnly') === 'true'
+    );
+    expect(req.request.method).toBe('GET');
+    req.flush({ success: true, message: 'OK', data: { content: [] } });
+  });
+
   it('should call POST /conversations-inbox to create conversation thread', () => {
     service
       .createConversation({

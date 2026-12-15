@@ -57,9 +57,9 @@
           <button
             type="button"
             class="chip-btn"
-            [class.is-active]="statusFilter === ''"
-            (click)="onFilterStatusChange('')">
-            Tất cả
+            [class.is-active]="statusFilter === 'ACTIVE'"
+            (click)="onFilterStatusChange('ACTIVE')">
+            Cần xử lý
           </button>
           <button
             type="button"
@@ -80,7 +80,21 @@
             class="chip-btn"
             [class.is-active]="statusFilter === 'CONVERTED_TO_ORDER'"
             (click)="onFilterStatusChange('CONVERTED_TO_ORDER')">
-            Đã chốt
+            Chờ duyệt đơn
+          </button>
+          <button
+            type="button"
+            class="chip-btn"
+            [class.is-active]="statusFilter === 'CLOSED'"
+            (click)="onFilterStatusChange('CLOSED')">
+            Đã đóng
+          </button>
+          <button
+            type="button"
+            class="chip-btn"
+            [class.is-active]="statusFilter === 'ALL'"
+            (click)="onFilterStatusChange('ALL')">
+            Tất cả
           </button>
         </div>
       </div>
@@ -101,10 +115,25 @@
 
         <div *ngIf="!loadingConversations && conversations.length === 0" class="voie-empty-state">
           <i class="fa-regular fa-comments empty-icon" aria-hidden="true"></i>
-          <p>Chưa có hội thoại nào.</p>
-          <button type="button" class="btn btn-outline-primary btn-sm mt-2" (click)="openCreateModal()">
-            + Tạo hội thoại mới
-          </button>
+          <p>
+            {{
+              statusFilter === 'ACTIVE'
+                ? 'Không còn hội thoại nào đang chờ xử lý.'
+                : 'Chưa có hội thoại nào trong mục này.'
+            }}
+          </p>
+          <div class="empty-filter-actions">
+            <button type="button" class="btn btn-outline-primary btn-sm" (click)="openCreateModal()">
+              + Tạo hội thoại mới
+            </button>
+            <button
+              *ngIf="statusFilter === 'ACTIVE'"
+              type="button"
+              class="btn btn-secondary btn-sm"
+              (click)="onFilterStatusChange('CLOSED')">
+              Xem đã đóng
+            </button>
+          </div>
         </div>
 
         <button
@@ -134,8 +163,14 @@
             <span class="badge" [ngClass]="getStatusBadgeClass(conv.status)">
               {{ getStatusLabel(conv.status) }}
             </span>
-            <span *ngIf="conv.linked_draft_order_code" class="badge badge-indigo mono-code">
+            <span
+              *ngIf="conv.linked_draft_order_code"
+              class="badge mono-code"
+              [ngClass]="getLinkedOrderBadgeClass(getLinkedOrderStatus(conv))">
               #{{ conv.linked_draft_order_code }}
+              <ng-container *ngIf="getLinkedOrderStatus(conv) as ordStatus">
+                · {{ getLinkedOrderLabel(ordStatus) }}
+              </ng-container>
             </span>
           </div>
         </button>
@@ -154,6 +189,12 @@
             </div>
             <span class="chat-sub-note" *ngIf="activeConversation.linked_draft_order_code">
               Đơn liên kết: <strong class="mono-code">#{{ activeConversation.linked_draft_order_code }}</strong>
+              <span
+                *ngIf="getLinkedOrderStatus(activeConversation) as activeOrdStatus"
+                class="badge"
+                [ngClass]="getLinkedOrderBadgeClass(activeOrdStatus)">
+                {{ getLinkedOrderLabel(activeOrdStatus) }}
+              </span>
             </span>
           </div>
         </div>
@@ -172,9 +213,25 @@
             aria-label="Trạng thái hội thoại">
             <option value="OPEN">Chờ phản hồi</option>
             <option value="IN_PROGRESS">Đang tư vấn</option>
-            <option value="CONVERTED_TO_ORDER">Đã chốt đơn</option>
+            <option value="CONVERTED_TO_ORDER">Chờ duyệt đơn</option>
             <option value="CLOSED">Đã đóng</option>
           </select>
+          <button
+            *ngIf="activeConversation.status !== 'CLOSED'"
+            type="button"
+            class="btn btn-secondary btn-xs"
+            (click)="onConversationStatusChange('CLOSED')"
+            title="Hoàn tất và đưa hội thoại ra khỏi hàng chờ cần xử lý">
+            Đóng hội thoại
+          </button>
+          <button
+            *ngIf="activeConversation.status === 'CLOSED'"
+            type="button"
+            class="btn btn-outline-primary btn-xs"
+            (click)="onConversationStatusChange('IN_PROGRESS')"
+            title="Mở lại hội thoại để tiếp tục tư vấn">
+            Mở lại
+          </button>
         </div>
       </header>
 
@@ -322,15 +379,30 @@
         <div class="zone-scroll-body draft-order-body">
           <div
             *ngIf="lastSavedOrder || activeConversation?.linked_draft_order_code"
-            class="voie-alert voie-alert--success compact-alert">
+            class="voie-alert compact-alert"
+            [ngClass]="getLinkedOrderAlertClass(getLinkedOrderStatus(activeConversation))">
             <div class="voie-alert__content">
-              <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+              <i
+                class="fa-solid"
+                [ngClass]="
+                  getLinkedOrderStatus(activeConversation) === 'REJECTED'
+                    ? 'fa-circle-xmark'
+                    : getLinkedOrderStatus(activeConversation) === 'CONFIRMED'
+                    ? 'fa-circle-check'
+                    : 'fa-file-invoice'
+                "
+                aria-hidden="true"></i>
               <span>
-                Đã liên kết đơn
+                Đơn
                 <strong class="mono-code">#{{ lastSavedOrder?.order_code || activeConversation?.linked_draft_order_code }}</strong>
+                <ng-container *ngIf="getLinkedOrderStatus(activeConversation) as bannerOrdStatus">
+                  · {{ getLinkedOrderLabel(bannerOrdStatus) }}
+                </ng-container>
               </span>
             </div>
-            <a routerLink="/orders" class="btn btn-outline-success btn-xs">Duyệt đơn</a>
+            <a routerLink="/orders" class="btn btn-secondary btn-xs">
+              {{ getLinkedOrderStatus(activeConversation) === 'PENDING_REVIEW' ? 'Duyệt đơn' : 'Xem đơn' }}
+            </a>
           </div>
 
           <div *ngIf="orderSaveError.message" class="voie-alert voie-alert--error compact-alert">
