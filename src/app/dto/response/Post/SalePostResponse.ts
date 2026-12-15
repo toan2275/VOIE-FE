@@ -19,8 +19,17 @@ export interface SalePostResponse {
   auto_create_order_enabled: boolean;
   status: PostStatus;
   comment_count: number;
+  pending_comment_count: number;
+  order_comment_count: number;
   created_at: string;
   updated_at: string;
+}
+
+export interface ChannelStatusSummaryResponse {
+  facebook_connected: boolean;
+  connected_channel_count: number;
+  webhook_enabled_count: number;
+  connected_page_names: string[];
 }
 
 export interface PostCommentResponse {
@@ -45,4 +54,36 @@ export interface PostCommentResponse {
   fb_reply_comment_id: string | null;
   replied_at: string | null;
   created_at: string;
+}
+
+export interface PublicPostCommentResponse {
+  id: string;
+  sale_post_id: string;
+  parent_comment_id: string | null;
+  author_name: string;
+  comment_text: string;
+  shop_reply_text: string | null;
+  replied_at: string | null;
+  created_at: string;
+}
+
+export interface ShopInboxMessageItem {
+  id: string;
+  sender_type: 'CUSTOMER' | 'STAFF' | 'SYSTEM';
+  sender_name: string | null;
+  message_text: string;
+  sent_at: string;
+}
+
+export interface ShopInboxSessionResponse {
+  conversation_id: string;
+  thread_token: string | null;
+  sale_post_id: string;
+  comment_id: string | null;
+  post_code: string;
+  post_title: string;
+  customer_name: string;
+  status: string;
+  linked_draft_order_code: string | null;
+  messages: ShopInboxMessageItem[];
 }

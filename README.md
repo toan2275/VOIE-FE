@@ -18,6 +18,7 @@ Frontend Angular 15 cho hệ thống **VOIE Portal**, đồng bộ kiến trúc 
   - **Tổng quan**: Dashboard (`/dashboard`), Báo cáo vận hành (`/reports`), Bảng điểm thực nghiệm (`/benchmarks`)
   - **Kênh bán & AI**: Pancake AI (Chat + LLM + M3) (`/workbench`), Bài đăng & Comment AI (`/sale-posts`), Dữ liệu HITL AI (`/hitl-feedback`)
   - **Đơn hàng & CRM**: Đơn hàng nháp (`/orders`), Khách hàng CRM (`/customers`) — đều đọc/ghi DB thật.
+  - **Bài đăng & Webhook kênh bán**: Trang khách hàng công khai (`/shop` — xem bài mở bán, gửi bình luận đặt hàng/hỏi shop và nhận phản hồi đã duyệt), Bài đăng & Comment AI cho nhân viên (`/sale-posts` — bố cục 3 cột Danh sách bài đăng / Chi tiết bình luận / AI phân tích & xử lý M3, nút Tạo đơn nháp, Trả lời bình luận và Chuyển Inbox trực tiếp sang `/workbench`), Kết nối Kênh & Webhook (`/channels` — cấu hình Fanpage, che Access Token bảo mật, bật/tắt webhook & đồng bộ Graph API).
   - **Catalog**: Catalog áo Voie (`/catalog`), Biến thể, Giá & Tồn kho (`/catalog-variants`)
   - **Quản trị & Tài khoản**: Người dùng (`/users`), RBAC (`/rbac`), Kênh & Webhook (`/channels`), Nhật ký (`/audit-logs`), Tài khoản (`/account/*`)
 
