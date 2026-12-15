@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, Subject } from 'rxjs';
 import { BaseURL } from '../../../environments/BaseURL';
 import {
   AppendConversationMessageRequest,
@@ -22,8 +22,26 @@ import { ConversationStatus } from '../../helper/enums/ConversationStatus';
 })
 export class ConversationInboxService {
   private readonly apiUrl = `${BaseURL.API_URL}conversations-inbox`;
+  private readonly syncSubject = new Subject<string>();
+  private broadcastChannel: BroadcastChannel | null =
+    typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('voie_conversations_sync') : null;
 
-  constructor(private http: HttpClient) {}
+  readonly syncEvents$ = this.syncSubject.asObservable();
+
+  constructor(private http: HttpClient) {
+    if (this.broadcastChannel) {
+      this.broadcastChannel.onmessage = (event: MessageEvent<string>) => {
+        if (typeof event.data === 'string' && event.data) {
+          this.syncSubject.next(event.data);
+        }
+      };
+    }
+  }
+
+  notifyConversationUpdated(conversationId = '*'): void {
+    this.syncSubject.next(conversationId);
+    this.broadcastChannel?.postMessage(conversationId);
+  }
 
   getConversations(
     status?: ConversationStatus | '',

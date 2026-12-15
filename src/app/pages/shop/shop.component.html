@@ -1,0 +1,424 @@
+<div class="shop-shell" [class.shop-shell--embedded]="isStaffSignedIn">
+  <!-- Storefront Top Bar (shown only when browsing /shop outside the portal shell) -->
+  <header class="shop-header" *ngIf="!isStaffSignedIn">
+    <div class="shop-header-inner">
+      <a class="shop-brand" routerLink="/shop">
+        <div class="brand-badge" aria-hidden="true">V</div>
+        <div>
+          <div class="brand-name">VOIE Store</div>
+          <div class="brand-sub">Bài đăng bán áo &amp; Tư vấn đặt hàng trực tiếp</div>
+        </div>
+      </a>
+
+      <div class="shop-header-actions">
+        <app-theme-switcher></app-theme-switcher>
+
+        <a *ngIf="isStaffSignedIn" routerLink="/sale-posts" class="btn btn-primary btn-sm">
+          <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+          <span>Quản lý Bài đăng (Nhân viên)</span>
+        </a>
+
+        <a *ngIf="!isStaffSignedIn" routerLink="/login" class="btn btn-outline btn-sm">
+          <i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i>
+          <span>Đăng nhập Nhân viên</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="shop-main" [class.shop-main--embedded]="isStaffSignedIn">
+    <section class="voie-page-header shop-embedded-banner" *ngIf="isStaffSignedIn">
+      <div class="voie-page-header__left">
+        <div class="shop-banner-icon">
+          <i class="fa-solid fa-store" aria-hidden="true"></i>
+        </div>
+        <div>
+          <h2 class="voie-page-title">Cửa hàng VOIE Store</h2>
+          <p class="voie-page-subtitle">
+            Xem bài viết mở bán, tiếp nhận bình luận và nhắn tin trực tiếp với khách hàng.
+          </p>
+        </div>
+      </div>
+
+      <div class="voie-page-actions">
+        <a routerLink="/sale-posts" class="btn btn-outline btn-sm">
+          <i class="fa-solid fa-bullhorn" aria-hidden="true"></i>
+          <span>Về Bài đăng &amp; Bình luận</span>
+        </a>
+      </div>
+    </section>
+
+    <app-error-banner
+      [title]="postsError.title"
+      [message]="postsError.message"
+      [showRetry]="true"
+      (retry)="loadPosts(true)">
+    </app-error-banner>
+
+    <div class="shop-layout">
+      <!-- LEFT: Published Shirt Sale Posts -->
+      <section class="voie-card shop-posts-card">
+        <div class="card-head">
+          <div>
+            <h1 class="card-heading">Mẫu áo đang mở bán</h1>
+            <p class="card-sub">Chọn một bài đăng để xem chi tiết và bình luận đặt hàng / hỏi tư vấn.</p>
+          </div>
+
+          <button type="button" class="btn btn-secondary btn-xs" (click)="loadPosts(false)" [disabled]="loadingPosts">
+            <i class="fa-solid fa-rotate" [class.fa-spin]="loadingPosts" aria-hidden="true"></i>
+            <span>Làm mới</span>
+          </button>
+        </div>
+
+        <div *ngIf="loadingPosts" class="empty-block">
+          <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+          <span>Đang tải sản phẩm mở bán...</span>
+        </div>
+
+        <div *ngIf="!loadingPosts && posts.length === 0" class="empty-block">
+          <i class="fa-solid fa-shirt empty-icon" aria-hidden="true"></i>
+          <p>Hiện chưa có bài đăng bán áo nào đang mở.</p>
+        </div>
+
+        <div *ngIf="!loadingPosts && posts.length > 0" class="feed-list">
+          <article
+            *ngFor="let post of posts"
+            class="feed-item"
+            [class.is-active]="selectedPost?.id === post.id"
+            (click)="selectPost(post)">
+            <div class="feed-item-top">
+              <span class="badge badge-indigo mono-code">{{ post.post_code }}</span>
+              <span *ngIf="post.price_vnd !== null && post.price_vnd !== undefined" class="price-pill tabular-nums">
+                {{ formatCurrency(post.price_vnd) }}
+              </span>
+            </div>
+
+            <h2 class="feed-item-title">{{ post.title }}</h2>
+
+            <div class="feed-item-meta">
+              <span *ngIf="post.product_name" class="sku-label">
+                <i class="fa-solid fa-tag" aria-hidden="true"></i>
+                {{ post.product_name }}
+              </span>
+              <span class="comment-count tabular-nums">
+                <i class="fa-regular fa-comments" aria-hidden="true"></i>
+                {{ post.comment_count }} bình luận
+              </span>
+            </div>
+          </article>
+        </div>
+
+        <div *ngIf="totalPostsPages > 1" class="panel-pagination">
+          <span class="tabular-nums">Trang {{ postsPage + 1 }} / {{ totalPostsPages }}</span>
+          <div class="pagination-btns">
+            <button type="button" class="btn btn-outline btn-xs" (click)="goToPostsPage(postsPage - 1)" [disabled]="postsPage === 0">
+              Trước
+            </button>
+            <button type="button" class="btn btn-outline btn-xs" (click)="goToPostsPage(postsPage + 1)" [disabled]="postsPage + 1 >= totalPostsPages">
+              Sau
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT: Post Detail + Customer Comment Box + Public Thread -->
+      <section class="voie-card shop-detail-card">
+        <div *ngIf="!selectedPost" class="empty-block empty-block--tall">
+          <i class="fa-regular fa-hand-pointer empty-icon" aria-hidden="true"></i>
+          <p>Chọn một bài đăng bên trái để xem thông tin sản phẩm và bình luận cùng VOIE.</p>
+        </div>
+
+        <ng-container *ngIf="selectedPost">
+          <!-- Post Detail -->
+          <div class="post-detail-head">
+            <div class="post-detail-top-row">
+              <div class="post-detail-tags">
+                <span class="badge badge-indigo mono-code">{{ selectedPost.post_code }}</span>
+                <span *ngIf="selectedPost.product_name" class="badge badge-info">
+                  {{ selectedPost.product_name }} ({{ selectedPost.product_sku }})
+                </span>
+                <span *ngIf="selectedPost.price_vnd !== null && selectedPost.price_vnd !== undefined" class="price-pill price-pill--lg tabular-nums">
+                  {{ formatCurrency(selectedPost.price_vnd) }}
+                </span>
+              </div>
+
+              <button type="button" class="btn btn-primary btn-xs" (click)="openDirectPostInbox()">
+                <i class="fa-regular fa-comment-dots" aria-hidden="true"></i>
+                <span>Nhắn Inbox Shop</span>
+              </button>
+            </div>
+
+            <h2 class="post-detail-title">{{ selectedPost.title }}</h2>
+            <p class="post-detail-content">{{ selectedPost.content }}</p>
+          </div>
+
+          <!-- Customer Comment Form -->
+          <form [formGroup]="commentForm" (ngSubmit)="submitComment()" class="customer-comment-form">
+            <div class="form-head">
+              <strong>
+                <i class="fa-regular fa-comment-dots" aria-hidden="true"></i>
+                {{ replyToComment ? 'Trả lời nối tiếp bình luận trước' : 'Bình luận đặt áo hoặc hỏi shop' }}
+              </strong>
+
+              <span *ngIf="replyToComment" class="reply-context-pill">
+                Nối tiếp: {{ replyToComment.author_name }}
+                <button type="button" class="pill-clear-btn" (click)="clearFollowUpComment()" aria-label="Hủy nối tiếp">
+                  <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+              </span>
+            </div>
+
+            <div class="comment-inputs">
+              <div class="author-col">
+                <label class="form-label" for="shop-author">Tên của bạn <span class="req">*</span></label>
+                <input
+                  id="shop-author"
+                  type="text"
+                  class="form-control"
+                  formControlName="author_name"
+                  placeholder="VD: Nguyễn Minh Anh"
+                  [class.is-invalid]="commentForm.get('author_name')?.invalid && commentForm.get('author_name')?.touched" />
+                <span class="text-danger" *ngIf="commentForm.get('author_name')?.hasError('required') && commentForm.get('author_name')?.touched">
+                  Vui lòng nhập tên của bạn.
+                </span>
+              </div>
+
+              <div class="message-col">
+                <label class="form-label" for="shop-comment-text">Nội dung bình luận <span class="req">*</span></label>
+                <textarea
+                  id="shop-comment-text"
+                  rows="2"
+                  class="form-control"
+                  formControlName="comment_text"
+                  placeholder="VD: Lấy 1 màu đen size L ship 12 Nguyễn Trãi HN 0912345678 hoặc Áo này còn size XL không shop?"
+                  [class.is-invalid]="commentForm.get('comment_text')?.invalid && commentForm.get('comment_text')?.touched"></textarea>
+                <span class="text-danger" *ngIf="commentForm.get('comment_text')?.hasError('required') && commentForm.get('comment_text')?.touched">
+                  Vui lòng nhập nội dung bình luận.
+                </span>
+              </div>
+            </div>
+
+            <div class="form-actions-row">
+              <span class="helper-tip">
+                <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+                Nếu thiếu SĐT/địa chỉ ở bình luận đầu, bạn có thể bấm "Bình luận nối tiếp" để bổ sung.
+              </span>
+
+              <button type="submit" class="btn btn-primary btn-sm" [disabled]="submittingComment">
+                <i class="fa-solid" [ngClass]="submittingComment ? 'fa-spinner fa-spin' : 'fa-paper-plane'" aria-hidden="true"></i>
+                <span>{{ submittingComment ? 'Đang gửi...' : 'Gửi bình luận' }}</span>
+              </button>
+            </div>
+
+            <div *ngIf="lastSubmittedSuccess" class="submit-success-banner">
+              <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+              <span>{{ lastSubmittedSuccess }}</span>
+            </div>
+          </form>
+
+          <!-- Public Comment Thread -->
+          <div class="thread-toolbar">
+            <div class="toolbar-title">
+              <strong>Bình luận dưới bài viết</strong>
+              <span class="badge badge-draft tabular-nums">{{ totalComments }}</span>
+            </div>
+
+            <button type="button" class="btn btn-outline btn-xs" (click)="loadComments()" [disabled]="loadingComments">
+              <i class="fa-solid fa-rotate" [class.fa-spin]="loadingComments" aria-hidden="true"></i>
+              <span>Cập nhật phản hồi từ shop</span>
+            </button>
+          </div>
+
+          <app-error-banner
+            [title]="commentsError.title"
+            [message]="commentsError.message"
+            [showRetry]="true"
+            (retry)="loadComments()">
+          </app-error-banner>
+
+          <div *ngIf="loadingComments" class="empty-block">
+            <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+            <span>Đang tải bình luận...</span>
+          </div>
+
+          <div *ngIf="!loadingComments && comments.length === 0" class="empty-block">
+            <i class="fa-regular fa-comments empty-icon" aria-hidden="true"></i>
+            <p>Chưa có bình luận nào. Hãy là người đầu tiên hỏi shop hoặc đặt mua sản phẩm này!</p>
+          </div>
+
+          <div *ngIf="!loadingComments && comments.length > 0" class="public-comments-list">
+            <article *ngFor="let c of comments" class="public-comment-card">
+              <div class="public-comment-head">
+                <div class="author-block">
+                  <strong>{{ c.author_name }}</strong>
+                  <span *ngIf="c.parent_comment_id" class="badge badge-info">
+                    <i class="fa-solid fa-reply" aria-hidden="true"></i>
+                    Bổ sung thông tin
+                  </span>
+                  <span class="time-text tabular-nums">{{ c.created_at | date:'HH:mm dd/MM/yyyy' }}</span>
+                </div>
+
+                <div class="comment-card-btns">
+                  <button type="button" class="btn btn-outline btn-xs" (click)="startFollowUpComment(c)">
+                    <i class="fa-solid fa-reply" aria-hidden="true"></i>
+                    <span>Bình luận nối tiếp</span>
+                  </button>
+
+                  <button type="button" class="btn btn-outline-primary btn-xs" (click)="openCommentInbox(c)">
+                    <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
+                    <span>Nhắn Inbox</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="public-comment-text">{{ c.comment_text }}</div>
+
+              <!-- Approved Shop Reply -->
+              <div *ngIf="c.shop_reply_text" class="shop-reply-bubble">
+                <div class="shop-reply-head">
+                  <span class="shop-badge">
+                    <i class="fa-solid fa-store" aria-hidden="true"></i>
+                    VOIE Shop đã trả lời
+                  </span>
+                  <span *ngIf="c.replied_at" class="time-text tabular-nums">{{ c.replied_at | date:'HH:mm dd/MM/yyyy' }}</span>
+                </div>
+                <div class="shop-reply-text">{{ c.shop_reply_text }}</div>
+                <div class="shop-reply-inbox-row">
+                  <button type="button" class="btn btn-primary btn-xs" (click)="openCommentInbox(c)">
+                    <i class="fa-regular fa-paper-plane" aria-hidden="true"></i>
+                    <span>Nhắn qua Inbox (gửi SĐT / địa chỉ)</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Pending staff approval note -->
+              <div *ngIf="!c.shop_reply_text" class="awaiting-reply-note">
+                <i class="fa-regular fa-clock" aria-hidden="true"></i>
+                <span>Shop đã tiếp nhận bình luận và sẽ phản hồi sớm nhất.</span>
+              </div>
+            </article>
+          </div>
+
+          <div *ngIf="totalCommentsPages > 1" class="panel-pagination">
+            <span class="tabular-nums">Trang {{ commentsPage + 1 }} / {{ totalCommentsPages }}</span>
+            <div class="pagination-btns">
+              <button type="button" class="btn btn-outline btn-xs" (click)="goToCommentsPage(commentsPage - 1)" [disabled]="commentsPage === 0">
+                Trước
+              </button>
+              <button type="button" class="btn btn-outline btn-xs" (click)="goToCommentsPage(commentsPage + 1)" [disabled]="commentsPage + 1 >= totalCommentsPages">
+                Sau
+              </button>
+            </div>
+          </div>
+        </ng-container>
+      </section>
+    </div>
+  </main>
+
+  <!-- SLIDE-OVER CUSTOMER PRIVATE INBOX DRAWER -->
+  <div *ngIf="inboxDrawerOpen" class="shop-inbox-backdrop" (click)="closeInboxDrawer()"></div>
+  <aside *ngIf="inboxDrawerOpen" class="shop-inbox-drawer" role="dialog" aria-label="Hộp thư riêng với VOIE Shop">
+    <header class="inbox-drawer-head">
+      <div class="inbox-head-info">
+        <div class="inbox-title-row">
+          <i class="fa-solid fa-comments" aria-hidden="true"></i>
+          <strong>Hộp thư riêng với VOIE Shop</strong>
+        </div>
+        <div class="inbox-sub-row" *ngIf="inboxSession">
+          <span class="badge badge-indigo mono-code">{{ inboxSession.post_code }}</span>
+          <span class="inbox-post-name">{{ inboxSession.post_title }}</span>
+          <span *ngIf="inboxSession.linked_draft_order_code" class="badge badge-success mono-code">
+            Đơn {{ inboxSession.linked_draft_order_code }}
+          </span>
+        </div>
+      </div>
+
+      <div class="inbox-head-actions">
+        <button
+          type="button"
+          class="btn btn-outline btn-xs"
+          (click)="refreshActiveInbox(false)"
+          [disabled]="loadingInbox || !inboxSession"
+          title="Tải tin nhắn mới nhất">
+          <i class="fa-solid fa-rotate" [class.fa-spin]="loadingInbox" aria-hidden="true"></i>
+        </button>
+        <button type="button" class="btn btn-outline btn-xs" (click)="closeInboxDrawer()" aria-label="Đóng hộp thư">
+          <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+        </button>
+      </div>
+    </header>
+
+    <div class="inbox-privacy-note">
+      <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+      <span>Tin nhắn tại đây được gửi riêng tới nhân viên xử lý đơn VOIE (không hiển thị công khai dưới bài viết).</span>
+    </div>
+
+    <div class="inbox-name-strip" *ngIf="!activeInboxCommentId">
+      <label class="inbox-name-label" for="inbox-customer-name">Tên của bạn:</label>
+      <input
+        id="inbox-customer-name"
+        type="text"
+        class="form-control form-control-sm"
+        [(ngModel)]="inboxCustomerName"
+        placeholder="Nhập tên để shop tiện xưng hô..." />
+    </div>
+
+    <app-error-banner
+      class="inbox-error-banner"
+      [title]="inboxError.title"
+      [message]="inboxError.message"
+      [showRetry]="true"
+      (retry)="refreshActiveInbox(false)">
+    </app-error-banner>
+
+    <div class="inbox-messages-body" #inboxScrollBox>
+      <div *ngIf="loadingInbox && !inboxSession" class="empty-block">
+        <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+        <span>Đang kết nối hộp thư với shop...</span>
+      </div>
+
+      <ng-container *ngIf="inboxSession">
+        <div *ngIf="inboxSession.messages.length === 0" class="empty-block">
+          <p>Hãy nhắn số điện thoại, size, màu sắc hoặc địa chỉ nhận hàng cho VOIE Shop bên dưới.</p>
+        </div>
+
+        <div
+          *ngFor="let m of inboxSession.messages"
+          class="inbox-msg-row"
+          [class.is-customer]="m.sender_type === 'CUSTOMER'"
+          [class.is-staff]="m.sender_type === 'STAFF'"
+          [class.is-system]="m.sender_type === 'SYSTEM'">
+          <div *ngIf="m.sender_type === 'SYSTEM'" class="inbox-system-pill">
+            {{ m.message_text }}
+          </div>
+
+          <div *ngIf="m.sender_type !== 'SYSTEM'" class="inbox-msg-bubble">
+            <div class="inbox-msg-meta">
+              <strong>{{ m.sender_type === 'STAFF' ? 'VOIE Shop' : (m.sender_name || inboxSession.customer_name) }}</strong>
+              <span class="tabular-nums">{{ m.sent_at | date:'HH:mm dd/MM' }}</span>
+            </div>
+            <div class="inbox-msg-text">{{ m.message_text }}</div>
+          </div>
+        </div>
+      </ng-container>
+    </div>
+
+    <form class="inbox-composer" (ngSubmit)="sendInboxMessage()">
+      <textarea
+        rows="2"
+        class="form-control"
+        [(ngModel)]="inboxDraftMessage"
+        [ngModelOptions]="{ standalone: true }"
+        (keydown)="onInboxComposerKeydown($event)"
+        placeholder="Nhập SĐT, địa chỉ nhận hàng, size áo hoặc câu hỏi riêng cho shop... (Enter để gửi)"
+        [disabled]="sendingInboxMessage || loadingInbox"></textarea>
+      <button
+        type="submit"
+        class="btn btn-primary btn-sm inbox-send-btn"
+        [disabled]="sendingInboxMessage || loadingInbox || !inboxDraftMessage.trim()">
+        <i class="fa-solid" [ngClass]="sendingInboxMessage ? 'fa-spinner fa-spin' : 'fa-paper-plane'" aria-hidden="true"></i>
+        <span>{{ sendingInboxMessage ? 'Đang gửi...' : 'Gửi Inbox' }}</span>
+      </button>
+    </form>
+  </aside>
+</div>

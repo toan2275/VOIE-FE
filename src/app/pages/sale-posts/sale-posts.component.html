@@ -1,15 +1,723 @@
-<app-module-scaffold
-  title="Bài đăng bán áo & Bình luận AI"
-  subtitle="Quản lý bài đăng đa kênh, bình luận khách hàng và tự động trả lời / chốt đơn AI"
-  iconClass="fa-solid fa-bullhorn"
-  moduleBadge="SALE POSTS & AI REPLY"
-  backendStatus="BE APIs Ready"
-  controllerRef="SalePostController (/api/v1/posts)"
-  serviceRef="SalePostService"
-  entityRef="SalePost, PostComment (sale_posts, post_comments)"
-  [endpoints]="endpoints"
-  [features]="features"
-  [pingLoading]="pingLoading"
-  [pingResult]="pingResult"
-  (testConnection)="onTestConnection()"
-></app-module-scaffold>
+<div class="sale-posts-workspace">
+  <!-- Header Bar -->
+  <section class="voie-page-header posts-header">
+    <div class="voie-page-header__left">
+      <div class="posts-header-icon">
+        <i class="fa-solid fa-bullhorn" aria-hidden="true"></i>
+      </div>
+
+      <div>
+        <div class="header-title-row">
+          <h2 class="voie-page-title">Bài đăng &amp; Bình luận</h2>
+
+          <a
+            *ngIf="canManageChannels"
+            routerLink="/channels"
+            class="badge"
+            [ngClass]="channelStatus?.facebook_connected ? 'badge-success' : 'badge-draft'"
+            title="Cấu hình kết nối Fanpage & Webhook Facebook">
+            <i class="fa-brands fa-facebook" aria-hidden="true"></i>
+            <span>
+              {{
+                channelStatus?.facebook_connected
+                  ? 'Đã kết nối Facebook (' + (channelStatus?.connected_channel_count || 1) + ')'
+                  : 'Cửa hàng nội bộ · Cấu hình FB'
+              }}
+            </span>
+          </a>
+
+          <span
+            *ngIf="!canManageChannels"
+            class="badge"
+            [ngClass]="channelStatus?.facebook_connected ? 'badge-success' : 'badge-draft'">
+            <i class="fa-brands fa-facebook" aria-hidden="true"></i>
+            <span>{{ channelStatus?.facebook_connected ? 'Đã kết nối Facebook' : 'Cửa hàng nội bộ' }}</span>
+          </span>
+        </div>
+
+        <p class="voie-page-subtitle">
+          Quản lý bài viết bán hàng, phản hồi bình luận khách hàng và lên đơn trực tiếp.
+        </p>
+      </div>
+    </div>
+
+    <div class="voie-page-actions">
+      <a routerLink="/shop" class="btn btn-outline btn-sm">
+        <i class="fa-solid fa-store" aria-hidden="true"></i>
+        <span>Trang bán hàng</span>
+      </a>
+
+      <button
+        *ngIf="canWritePost || canManageChannels"
+        type="button"
+        class="btn btn-outline btn-sm"
+        (click)="syncFromFacebook()"
+        [disabled]="syncingFacebook"
+        title="Kéo bài đăng và bình luận mới nhất từ Fanpage Facebook đã kết nối">
+        <i class="fa-brands fa-facebook" [class.fa-spin]="syncingFacebook" aria-hidden="true"></i>
+        <span>{{ syncingFacebook ? 'Đang đồng bộ...' : 'Đồng bộ FB' }}</span>
+      </button>
+
+      <button
+        type="button"
+        class="btn btn-secondary btn-sm"
+        (click)="loadPosts(false)"
+        [disabled]="loadingPosts"
+        title="Làm mới danh sách bài đăng">
+        <i class="fa-solid fa-rotate" [class.fa-spin]="loadingPosts" aria-hidden="true"></i>
+      </button>
+
+      <button
+        *appHasAnyPermission="['PERM_POST_WRITE']"
+        type="button"
+        class="btn btn-primary btn-sm"
+        (click)="openCreatePostModal()">
+        <i class="fa-solid fa-plus" aria-hidden="true"></i>
+        <span>Tạo bài đăng</span>
+      </button>
+    </div>
+  </section>
+
+  <app-error-banner
+    [title]="postsError.title"
+    [message]="postsError.message"
+    [showRetry]="true"
+    (retry)="loadPosts(true)">
+  </app-error-banner>
+
+  <!-- Queue & Platform Filter Bar -->
+  <section class="voie-card posts-filter-bar">
+    <div class="filter-chips-group" role="tablist" aria-label="Bộ lọc hàng đợi bài đăng">
+      <button
+        *ngFor="let tab of queueTabs"
+        type="button"
+        role="tab"
+        class="chip-btn"
+        [class.is-active]="queueFilter === tab.key"
+        (click)="setQueueFilter(tab.key)">
+        {{ tab.label }}
+      </button>
+    </div>
+
+    <div class="filter-selects-group">
+      <select
+        aria-label="Lọc theo nền tảng"
+        class="form-control form-control-compact"
+        [(ngModel)]="filterPlatform"
+        (ngModelChange)="onPostsFilterChange()">
+        <option value="">Tất cả kênh</option>
+        <option *ngFor="let pf of platforms" [value]="pf">{{ getPlatformLabel(pf) }}</option>
+      </select>
+
+      <select
+        aria-label="Lọc theo trạng thái bài viết"
+        class="form-control form-control-compact"
+        [(ngModel)]="filterStatus"
+        (ngModelChange)="onPostsFilterChange()">
+        <option value="">Tất cả trạng thái</option>
+        <option *ngFor="let st of statuses" [value]="st">{{ getPostStatusLabel(st) }}</option>
+      </select>
+    </div>
+  </section>
+
+  <!-- 3-ZONE UNIFIED WORKSPACE -->
+  <div class="posts-grid-3">
+    <!-- ═══════════════ ZONE 1: DANH SÁCH BÀI ĐĂNG ═══════════════ -->
+    <aside class="voie-card posts-zone">
+      <header class="voie-card-header posts-zone-header">
+        <div>
+          <h3 class="voie-card-title">Danh sách bài đăng</h3>
+        </div>
+        <span class="badge badge-draft tabular-nums">{{ totalPosts }} bài</span>
+      </header>
+
+      <div class="zone-scroll-body">
+        <div *ngIf="loadingPosts" class="empty-zone-state">
+          <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+          <span>Đang tải danh sách bài đăng...</span>
+        </div>
+
+        <div *ngIf="!loadingPosts && posts.length === 0" class="empty-zone-state">
+          <i class="fa-regular fa-newspaper empty-icon" aria-hidden="true"></i>
+          <p>Chưa có bài đăng nào trong hệ thống.</p>
+          <div class="empty-zone-actions">
+            <button
+              *ngIf="canWritePost"
+              type="button"
+              class="btn btn-primary btn-xs"
+              (click)="openCreatePostModal()">
+              <i class="fa-solid fa-plus" aria-hidden="true"></i>
+              <span>Tạo bài đăng mới</span>
+            </button>
+            <a
+              *ngIf="canManageChannels"
+              routerLink="/channels"
+              class="btn btn-outline btn-xs">
+              <i class="fa-brands fa-facebook" aria-hidden="true"></i>
+              <span>Kết nối Fanpage</span>
+            </a>
+          </div>
+        </div>
+
+        <ng-container *ngIf="!loadingPosts && posts.length > 0">
+          <div
+            *ngFor="let post of posts"
+            role="button"
+            tabindex="0"
+            class="post-card-item"
+            [class.is-selected]="selectedPost?.id === post.id"
+            (click)="selectPost(post)"
+            (keydown.enter)="selectPost(post)">
+            <div class="post-card-top">
+              <span class="platform-pill">
+                <i
+                  class="fa-solid"
+                  [ngClass]="post.platform === 'FACEBOOK' ? 'fa-share-nodes fb-icon' : 'fa-store shop-icon'"
+                  aria-hidden="true"></i>
+                <span class="mono-code">{{ post.post_code }}</span>
+              </span>
+
+              <div class="post-card-top-actions">
+                <span
+                  class="badge tabular-nums"
+                  [ngClass]="post.pending_comment_count > 0 ? 'badge-warning' : 'badge-success'">
+                  {{ post.pending_comment_count > 0 ? post.pending_comment_count + ' cần xử lý' : 'Đã xử lý' }}
+                </span>
+
+                <button
+                  *appHasAnyPermission="['PERM_POST_WRITE']"
+                  type="button"
+                  class="edit-icon-btn"
+                  title="Chỉnh sửa bài đăng"
+                  (click)="openEditPostModal(post, $event)">
+                  <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                </button>
+
+                <button
+                  *appHasAnyPermission="['PERM_POST_WRITE']"
+                  type="button"
+                  class="edit-icon-btn delete-icon-btn"
+                  title="Xóa bài đăng"
+                  (click)="openDeletePostModal(post, $event)">
+                  <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="post-card-title">{{ post.title }}</div>
+
+            <div class="post-card-bottom">
+              <span class="product-label" *ngIf="post.product_name">
+                <i class="fa-solid fa-shirt" aria-hidden="true"></i>
+                {{ post.product_name }}
+              </span>
+              <span class="price-tag tabular-nums" *ngIf="post.price_vnd !== null && post.price_vnd !== undefined">
+                {{ formatCurrency(post.price_vnd) }}
+              </span>
+            </div>
+
+            <div class="post-card-stats">
+              <span class="tabular-nums">
+                <i class="fa-regular fa-comment-dots" aria-hidden="true"></i>
+                {{ post.comment_count }} bình luận
+              </span>
+              <span *ngIf="post.order_comment_count > 0" class="tabular-nums order-stat">
+                <i class="fa-solid fa-file-invoice" aria-hidden="true"></i>
+                {{ post.order_comment_count }} đơn
+              </span>
+            </div>
+          </div>
+        </ng-container>
+      </div>
+
+      <footer *ngIf="totalPostsPages > 1" class="zone-footer-pagination">
+        <span class="tabular-nums">Trang {{ postsPage + 1 }}/{{ totalPostsPages }}</span>
+        <div class="pagination-btns">
+          <button type="button" class="btn btn-outline btn-xs" (click)="goToPostsPage(postsPage - 1)" [disabled]="postsPage === 0">Trước</button>
+          <button type="button" class="btn btn-outline btn-xs" (click)="goToPostsPage(postsPage + 1)" [disabled]="postsPage + 1 >= totalPostsPages">Sau</button>
+        </div>
+      </footer>
+    </aside>
+
+    <!-- ═══════════════ ZONE 2: CHI TIẾT BÌNH LUẬN ═══════════════ -->
+    <section class="voie-card posts-zone">
+      <header class="voie-card-header posts-zone-header">
+        <div>
+          <h3 class="voie-card-title">Bình luận khách hàng</h3>
+        </div>
+        <div class="zone-header-tools">
+          <span class="badge badge-draft tabular-nums">{{ totalComments }} bình luận</span>
+          <button
+            *ngIf="selectedPost"
+            type="button"
+            class="btn btn-outline btn-xs"
+            (click)="loadComments()"
+            [disabled]="loadingComments"
+            title="Tải lại danh sách bình luận">
+            <i class="fa-solid fa-rotate" [class.fa-spin]="loadingComments" aria-hidden="true"></i>
+          </button>
+        </div>
+      </header>
+
+      <div *ngIf="!selectedPost" class="zone-empty-center">
+        <i class="fa-regular fa-hand-pointer empty-icon" aria-hidden="true"></i>
+        <p>Chọn một bài đăng ở cột bên trái để xem nội dung bài viết và hàng đợi bình luận.</p>
+      </div>
+
+      <ng-container *ngIf="selectedPost">
+        <!-- Compact Post Preview Card -->
+        <div class="selected-post-preview">
+          <div class="preview-top-row">
+            <div class="preview-title-wrap">
+              <strong class="preview-title">{{ selectedPost.title }}</strong>
+              <span *ngIf="selectedPost.product_sku" class="badge badge-indigo">
+                {{ selectedPost.product_sku }}
+              </span>
+              <span *ngIf="selectedPost.price_vnd !== null && selectedPost.price_vnd !== undefined" class="badge badge-success tabular-nums">
+                {{ formatCurrency(selectedPost.price_vnd) }}
+              </span>
+            </div>
+
+            <button type="button" class="link-toggle-btn" (click)="togglePostContentExpanded()">
+              {{ postContentExpanded ? 'Thu gọn' : 'Xem thêm' }}
+            </button>
+          </div>
+
+          <p class="preview-content" [class.is-expanded]="postContentExpanded">
+            {{ selectedPost.content }}
+          </p>
+
+          <div class="preview-toggles-row">
+            <button
+              type="button"
+              class="switch-pill"
+              [class.is-on]="selectedPost.auto_reply_enabled"
+              [disabled]="!canWritePost"
+              (click)="togglePostFlag(selectedPost, 'auto_reply_enabled', $event)">
+              <i class="fa-solid" [ngClass]="selectedPost.auto_reply_enabled ? 'fa-toggle-on' : 'fa-toggle-off'" aria-hidden="true"></i>
+              <span>Tự gợi ý trả lời</span>
+            </button>
+
+            <button
+              type="button"
+              class="switch-pill"
+              [class.is-on]="selectedPost.auto_create_order_enabled"
+              [disabled]="!canWritePost"
+              (click)="togglePostFlag(selectedPost, 'auto_create_order_enabled', $event)">
+              <i class="fa-solid" [ngClass]="selectedPost.auto_create_order_enabled ? 'fa-toggle-on' : 'fa-toggle-off'" aria-hidden="true"></i>
+              <span>Tự tạo đơn nháp</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Comment Filters -->
+        <div class="comment-filter-strip">
+          <select
+            aria-label="Lọc theo ý định khách hàng"
+            class="form-control form-control-compact"
+            [(ngModel)]="commentIntentFilter"
+            (ngModelChange)="onCommentFilterChange()">
+            <option value="">Tất cả ý định</option>
+            <option *ngFor="let it of intents" [value]="it">{{ getIntentLabel(it) }}</option>
+          </select>
+
+          <select
+            aria-label="Lọc theo trạng thái xử lý"
+            class="form-control form-control-compact"
+            [(ngModel)]="commentReplyStatusFilter"
+            (ngModelChange)="onCommentFilterChange()">
+            <option value="">Tất cả trạng thái</option>
+            <option *ngFor="let rs of replyStatuses" [value]="rs">{{ getReplyStatusLabel(rs) }}</option>
+          </select>
+        </div>
+
+        <app-error-banner
+          class="zone-alert"
+          [title]="commentsError.title"
+          [message]="commentsError.message"
+          [showRetry]="true"
+          (retry)="loadComments()">
+        </app-error-banner>
+
+        <div class="zone-scroll-body">
+          <div *ngIf="loadingComments" class="empty-zone-state">
+            <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+            <span>Đang tải bình luận...</span>
+          </div>
+
+          <div *ngIf="!loadingComments && comments.length === 0" class="empty-zone-state">
+            <i class="fa-regular fa-comments empty-icon" aria-hidden="true"></i>
+            <p>Chưa có bình luận nào cho bài đăng này.</p>
+          </div>
+
+          <ng-container *ngIf="!loadingComments && comments.length > 0">
+            <div
+              *ngFor="let c of comments"
+              role="button"
+              tabindex="0"
+              class="cmt-item"
+              [class.is-selected]="selectedComment?.id === c.id"
+              (click)="selectComment(c)"
+              (keydown.enter)="selectComment(c)">
+              <div class="cmt-item-head">
+                <div class="cmt-author-row">
+                  <span class="author-avatar">{{ getAuthorInitial(c.author_name) }}</span>
+                  <div class="author-info">
+                    <strong>{{ c.author_name }}</strong>
+                    <span class="meta-line tabular-nums">
+                      {{ getPlatformLabel(c.platform) }} &bull; {{ c.created_at | date:'HH:mm dd/MM' }}
+                    </span>
+                  </div>
+                </div>
+
+                <span class="badge" [ngClass]="getReplyStatusBadgeClass(c.reply_status)">
+                  {{ getReplyStatusLabel(c.reply_status) }}
+                </span>
+              </div>
+
+              <div class="cmt-item-quote">{{ c.comment_text }}</div>
+
+              <div class="cmt-item-tags">
+                <span class="badge" [ngClass]="getIntentBadgeClass(c.intent)">
+                  {{ getIntentLabel(c.intent) }}
+                </span>
+                <span *ngIf="c.draft_order_code" class="badge badge-indigo mono-code">
+                  <i class="fa-solid fa-file-invoice" aria-hidden="true"></i>
+                  {{ c.draft_order_code }}
+                </span>
+              </div>
+            </div>
+          </ng-container>
+        </div>
+
+        <footer *ngIf="totalCommentsPages > 1" class="zone-footer-pagination">
+          <span class="tabular-nums">Trang {{ commentsPage + 1 }}/{{ totalCommentsPages }}</span>
+          <div class="pagination-btns">
+            <button type="button" class="btn btn-outline btn-xs" (click)="goToCommentsPage(commentsPage - 1)" [disabled]="commentsPage === 0">Trước</button>
+            <button type="button" class="btn btn-outline btn-xs" (click)="goToCommentsPage(commentsPage + 1)" [disabled]="commentsPage + 1 >= totalCommentsPages">Sau</button>
+          </div>
+        </footer>
+      </ng-container>
+    </section>
+
+    <!-- ═══════════════ ZONE 3: CHI TIẾT & XỬ LÝ ═══════════════ -->
+    <section class="voie-card posts-zone">
+      <header class="voie-card-header posts-zone-header">
+        <div>
+          <h3 class="voie-card-title">Chi tiết &amp; Xử lý</h3>
+        </div>
+      </header>
+
+      <div *ngIf="!selectedComment" class="zone-empty-center">
+        <i class="fa-regular fa-comment-dots empty-icon" aria-hidden="true"></i>
+        <p>Chọn một bình luận ở cột giữa để xem thông tin đặt hàng, tạo đơn hoặc chuyển sang Chốt đơn Pancake.</p>
+      </div>
+
+      <div *ngIf="selectedComment" class="zone-scroll-body ai-detail-stack">
+        <!-- Sub-step 1: Customer & Intent Summary -->
+        <div class="decision-block">
+          <div class="selected-customer-row">
+            <span class="author-avatar author-avatar--lg">{{ getAuthorInitial(selectedComment.author_name) }}</span>
+            <div class="selected-customer-meta">
+              <div class="customer-title-line">
+                <strong>{{ selectedComment.author_name }}</strong>
+                <span class="badge" [ngClass]="getIntentBadgeClass(selectedComment.intent)">
+                  {{ getIntentLabel(selectedComment.intent) }}
+                </span>
+              </div>
+              <div class="intent-explain">{{ getIntentExplanation(selectedComment) }}</div>
+            </div>
+          </div>
+
+          <div class="quoted-comment-box">
+            “{{ selectedComment.comment_text }}”
+          </div>
+        </div>
+
+        <!-- Sub-step 2: Order Info -->
+        <div class="decision-block">
+          <div class="block-heading-row">
+            <span class="block-heading">Thông tin đặt mua</span>
+            <span *ngIf="isInheritedFromPost(selectedComment)" class="badge badge-indigo">
+              <i class="fa-solid fa-link" aria-hidden="true"></i>
+              Từ bài viết
+            </span>
+          </div>
+
+          <div class="entity-grid">
+            <div class="entity-tile" [class.is-found]="readExtractedString(selectedComment, 'item') || readExtractedString(selectedComment, 'sku')">
+              <div class="entity-label"><i class="fa-solid fa-shirt" aria-hidden="true"></i> Sản phẩm</div>
+              <div class="entity-value">
+                {{ readExtractedString(selectedComment, 'item') || selectedPost?.product_name || 'Chưa rõ' }}
+              </div>
+              <div class="entity-sub mono-code" *ngIf="readExtractedString(selectedComment, 'sku')">
+                SKU: {{ readExtractedString(selectedComment, 'sku') }}
+              </div>
+            </div>
+
+            <div class="entity-tile" [class.is-found]="readExtractedString(selectedComment, 'color')" [class.is-missing]="!readExtractedString(selectedComment, 'color')">
+              <div class="entity-label"><i class="fa-solid fa-palette" aria-hidden="true"></i> Màu sắc</div>
+              <div class="entity-value">{{ readExtractedString(selectedComment, 'color') || 'Chưa rõ' }}</div>
+            </div>
+
+            <div class="entity-tile" [class.is-found]="readExtractedString(selectedComment, 'size')" [class.is-missing]="!readExtractedString(selectedComment, 'size')">
+              <div class="entity-label"><i class="fa-solid fa-ruler" aria-hidden="true"></i> Kích cỡ</div>
+              <div class="entity-value">{{ readExtractedString(selectedComment, 'size') || 'Chưa rõ' }}</div>
+            </div>
+
+            <div class="entity-tile" [class.is-found]="readExtractedString(selectedComment, 'qty')" [class.is-missing]="!readExtractedString(selectedComment, 'qty')">
+              <div class="entity-label"><i class="fa-solid fa-cubes" aria-hidden="true"></i> Số lượng</div>
+              <div class="entity-value tabular-nums">{{ readExtractedString(selectedComment, 'qty') || 'Chưa rõ' }}</div>
+            </div>
+
+            <div class="entity-tile" [class.is-found]="readExtractedString(selectedComment, 'phone')" [class.is-missing]="!readExtractedString(selectedComment, 'phone')">
+              <div class="entity-label"><i class="fa-solid fa-phone" aria-hidden="true"></i> Số điện thoại</div>
+              <div class="entity-value mono-code">{{ readExtractedString(selectedComment, 'phone') || 'Thiếu SĐT' }}</div>
+            </div>
+
+            <div class="entity-tile" [class.is-found]="readExtractedString(selectedComment, 'shipping_address')" [class.is-missing]="!readExtractedString(selectedComment, 'shipping_address')">
+              <div class="entity-label"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Địa chỉ</div>
+              <div class="entity-value">{{ readExtractedString(selectedComment, 'shipping_address') || 'Thiếu địa chỉ' }}</div>
+            </div>
+          </div>
+
+          <!-- Action Guidance Callout -->
+          <div
+            class="guidance-callout"
+            [class.is-ok]="getExtractionCompletenessLabel(selectedComment).isComplete"
+            [class.is-warn]="!getExtractionCompletenessLabel(selectedComment).isComplete">
+            <i
+              class="fa-solid"
+              [ngClass]="getExtractionCompletenessLabel(selectedComment).isComplete ? 'fa-circle-check' : 'fa-lightbulb'"
+              aria-hidden="true"></i>
+            <span>{{ getExtractionCompletenessLabel(selectedComment).label }}</span>
+          </div>
+        </div>
+
+        <!-- Sub-step 3: Next Actions (Order / Inbox / Public Reply) -->
+        <div class="decision-block">
+          <div class="block-heading-row">
+            <span class="block-heading">Xử lý đơn &amp; Chuyển hội thoại</span>
+          </div>
+
+          <div class="primary-workflow-btns">
+            <ng-container *ngIf="selectedComment.draft_order_code; else createDraftBtnTpl">
+              <a routerLink="/orders" class="btn btn-outline-success btn-sm">
+                <i class="fa-solid fa-file-invoice" aria-hidden="true"></i>
+                <span>Xem đơn {{ selectedComment.draft_order_code }}</span>
+              </a>
+            </ng-container>
+
+            <ng-template #createDraftBtnTpl>
+              <button
+                *ngIf="canCreateOrder"
+                type="button"
+                class="btn btn-primary btn-sm"
+                [disabled]="creatingOrderForCommentId === selectedComment.id"
+                (click)="createDraftOrder(selectedComment)">
+                <i class="fa-solid" [ngClass]="creatingOrderForCommentId === selectedComment.id ? 'fa-spinner fa-spin' : 'fa-cart-plus'" aria-hidden="true"></i>
+                <span>Tạo đơn nháp</span>
+              </button>
+            </ng-template>
+
+            <button
+              *ngIf="canEscalateInbox"
+              type="button"
+              class="btn btn-outline-primary btn-sm"
+              [disabled]="escalatingCommentId === selectedComment.id"
+              (click)="escalateToInbox(selectedComment)">
+              <i class="fa-solid" [ngClass]="escalatingCommentId === selectedComment.id ? 'fa-spinner fa-spin' : 'fa-comments-dollar'" aria-hidden="true"></i>
+              <span>Mở chat Pancake</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Public Comment Reply -->
+        <div class="decision-block">
+          <div class="block-heading-row">
+            <span class="block-heading">
+              <i class="fa-solid fa-reply" aria-hidden="true"></i>
+              Trả lời bình luận công khai
+            </span>
+          </div>
+
+          <textarea
+            rows="3"
+            class="form-control reply-textarea"
+            [(ngModel)]="replyDrafts[selectedComment.id]"
+            [ngModelOptions]="{ standalone: true }"
+            [readonly]="!canWriteComment || selectedComment.reply_status === 'REPLIED'"
+            placeholder="Nội dung trả lời công khai dưới bình luận..."></textarea>
+
+          <div *ngIf="selectedComment.ai_confidence_note" class="subtle-note">
+            {{ selectedComment.ai_confidence_note }}
+          </div>
+
+          <div *ngIf="selectedComment.replied_at" class="sent-status-line">
+            <i class="fa-solid fa-check-double" aria-hidden="true"></i>
+            <span>Đã trả lời lúc {{ selectedComment.replied_at | date:'HH:mm dd/MM/yyyy' }}</span>
+            <span *ngIf="selectedComment.fb_reply_comment_id" class="mono-code">({{ selectedComment.fb_reply_comment_id }})</span>
+          </div>
+
+          <div class="reply-action-footer" *ngIf="canWriteComment">
+            <select
+              aria-label="Chọn chế độ gợi ý"
+              class="form-control form-control-compact"
+              [(ngModel)]="regenerateProvider[selectedComment.id]"
+              [ngModelOptions]="{ standalone: true }">
+              <option value="">Tự động</option>
+              <option value="gemini">Gemini</option>
+              <option value="openai">OpenAI</option>
+              <option value="offline">Quy tắc shop</option>
+            </select>
+
+            <button
+              type="button"
+              class="btn btn-outline btn-sm"
+              [disabled]="commentActionBusy[selectedComment.id]"
+              (click)="regenerateReply(selectedComment)">
+              <i class="fa-solid fa-arrows-rotate" [class.fa-spin]="commentActionBusy[selectedComment.id]" aria-hidden="true"></i>
+              <span>Gợi ý lại</span>
+            </button>
+
+            <button
+              *ngIf="selectedComment.reply_status !== 'REPLIED'"
+              type="button"
+              class="btn btn-success btn-sm reply-send-btn"
+              [disabled]="commentActionBusy[selectedComment.id]"
+              (click)="approveReply(selectedComment)">
+              <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
+              <span>{{ selectedComment.reply_status === 'FAILED' ? 'Thử gửi lại' : 'Gửi trả lời' }}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- MODAL: CREATE / EDIT SALE POST -->
+<app-modal-dialog
+  [open]="postModalOpen"
+  [title]="editingPost ? 'Cập nhật bài đăng ' + editingPost.post_code : 'Tạo bài đăng bán áo mới'"
+  subtitle="Liên kết sản phẩm để tự điền đúng mẫu áo khi khách bình luận đặt hàng."
+  (closed)="closePostModal()">
+  <form [formGroup]="postForm" (ngSubmit)="submitPostModal()" class="modal-body">
+    <app-error-banner
+      [title]="postFormError.title"
+      [message]="postFormError.message"
+      [fieldErrors]="postFormError.fieldErrors">
+    </app-error-banner>
+
+    <div class="form-row-2">
+      <div class="form-group">
+        <label class="form-label" for="post-code">Mã bài đăng (tự sinh nếu bỏ trống)</label>
+        <input id="post-code" type="text" class="form-control mono-code" formControlName="post_code" placeholder="Để trống để hệ thống tự sinh" />
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="post-platform">Nền tảng <span class="req">*</span></label>
+        <select id="post-platform" class="form-control" formControlName="platform">
+          <option *ngFor="let pf of platforms" [value]="pf">{{ getPlatformLabel(pf) }} ({{ pf }})</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-row-2">
+      <div class="form-group">
+        <label class="form-label" for="post-sku">Sản phẩm Catalog (SKU)</label>
+        <select id="post-sku" class="form-control" formControlName="product_sku">
+          <option value="">-- Không gắn SKU cố định --</option>
+          <option *ngFor="let prod of catalogProducts" [value]="prod.sku">
+            {{ prod.sku }} — {{ prod.name }}
+          </option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="post-ext-id">Facebook External Post ID</label>
+        <input id="post-ext-id" type="text" class="form-control mono-code" formControlName="external_post_id" placeholder="ID bài viết có sẵn trên Fanpage (tùy chọn)" />
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="post-title">Tiêu đề bài đăng <span class="req">*</span></label>
+      <input id="post-title" type="text" class="form-control" formControlName="title" placeholder="Nhập tiêu đề bài bán áo" />
+      <span class="text-danger" *ngIf="postForm.get('title')?.hasError('required') && postForm.get('title')?.touched">
+        Vui lòng nhập tiêu đề bài đăng.
+      </span>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="post-content">Nội dung bài viết <span class="req">*</span></label>
+      <textarea id="post-content" rows="4" class="form-control" formControlName="content" placeholder="Mô tả chất liệu, bảng màu, size và giá bán..."></textarea>
+      <span class="text-danger" *ngIf="postForm.get('content')?.hasError('required') && postForm.get('content')?.touched">
+        Vui lòng nhập nội dung bài đăng.
+      </span>
+    </div>
+
+    <div class="form-row-2">
+      <div class="form-group">
+        <label class="form-label" for="post-price">Giá niêm yết (VNĐ)</label>
+        <input id="post-price" type="number" min="0" class="form-control tabular-nums" formControlName="price_vnd" placeholder="Nhập giá bán VNĐ" />
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="post-status">Trạng thái <span class="req">*</span></label>
+        <select id="post-status" class="form-control" formControlName="status">
+          <option *ngFor="let st of statuses" [value]="st">{{ getPostStatusLabel(st) }} ({{ st }})</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-switch-row">
+      <label
+        class="checkbox-inline"
+        *ngIf="!editingPost && postForm.get('platform')?.value !== 'INTERNAL' && !postForm.get('external_post_id')?.value">
+        <input type="checkbox" formControlName="publish_to_facebook" />
+        <span>Đăng trực tiếp bài viết này lên Facebook Fanpage qua Graph API</span>
+      </label>
+
+      <label class="checkbox-inline">
+        <input type="checkbox" formControlName="auto_reply_enabled" />
+        <span>Bật tự động soạn câu trả lời AI khi có bình luận mới</span>
+      </label>
+
+      <label class="checkbox-inline">
+        <input type="checkbox" formControlName="auto_create_order_enabled" />
+        <span>Tự động tạo / gộp đơn nháp cho bình luận chốt đơn</span>
+      </label>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" (click)="closePostModal()" [disabled]="savingPost">Hủy</button>
+      <button type="submit" class="btn btn-primary" [disabled]="savingPost">
+        <i class="fa-solid" [ngClass]="savingPost ? 'fa-spinner fa-spin' : 'fa-floppy-disk'" aria-hidden="true"></i>
+        <span>{{ savingPost ? 'Đang lưu...' : (editingPost ? 'Lưu thay đổi' : 'Đăng bài mới') }}</span>
+      </button>
+    </div>
+  </form>
+</app-modal-dialog>
+
+<!-- MODAL: DELETE POST CONFIRM -->
+<app-modal-dialog
+  [open]="deleteModalOpen"
+  title="Xác nhận xóa bài đăng"
+  subtitle="Bài đăng và các bình luận gắn với bài viết này sẽ bị xóa khỏi danh sách quản lý."
+  (closed)="closeDeletePostModal()">
+  <div class="modal-body" *ngIf="postPendingDelete">
+    <p class="confirm-delete-text">
+      Bạn có chắc muốn xóa bài đăng
+      <strong class="mono-code">{{ postPendingDelete.post_code }}</strong>
+      — <strong>{{ postPendingDelete.title }}</strong>?
+    </p>
+
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" (click)="closeDeletePostModal()" [disabled]="deletingPost">Hủy</button>
+      <button type="button" class="btn btn-danger" (click)="confirmDeletePost()" [disabled]="deletingPost">
+        <i class="fa-solid" [ngClass]="deletingPost ? 'fa-spinner fa-spin' : 'fa-trash'" aria-hidden="true"></i>
+        <span>{{ deletingPost ? 'Đang xóa...' : 'Xóa bài đăng' }}</span>
+      </button>
+    </div>
+  </div>
+</app-modal-dialog>

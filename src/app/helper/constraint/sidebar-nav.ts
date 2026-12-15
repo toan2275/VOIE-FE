@@ -28,16 +28,21 @@ export const SIDEBAR_NAV_SECTIONS: SidebarNavSection[] = [
     title: 'Kênh bán & AI',
     items: [
       {
-        label: 'Pancake AI (Chat + LLM + M3)',
+        label: 'Chốt đơn Pancake',
         route: '/workbench',
         iconClass: 'fa-solid fa-comments-dollar',
         requiredPermissions: ['PERM_ORDER_EXTRACT']
       },
       {
-        label: 'Bài đăng & Comment AI',
+        label: 'Bài đăng & Bình luận',
         route: '/sale-posts',
         iconClass: 'fa-solid fa-bullhorn',
         requiredPermissions: ['PERM_POST_READ']
+      },
+      {
+        label: 'Cửa hàng VOIE Shop',
+        route: '/shop',
+        iconClass: 'fa-solid fa-store'
       },
       {
         label: 'Dữ liệu HITL AI',
@@ -51,7 +56,7 @@ export const SIDEBAR_NAV_SECTIONS: SidebarNavSection[] = [
     title: 'Đơn hàng & CRM',
     items: [
       {
-        label: 'Đơn hàng nháp',
+        label: 'Đơn hàng',
         route: '/orders',
         iconClass: 'fa-solid fa-file-invoice',
         requiredPermissions: ['PERM_ORDER_READ']
@@ -97,7 +102,7 @@ export const SIDEBAR_NAV_SECTIONS: SidebarNavSection[] = [
         requiredPermissions: ['PERM_ADMIN_MANAGE']
       },
       {
-        label: 'Kết nối Kênh & Webhook',
+        label: 'Kết nối Facebook & Kênh',
         route: '/channels',
         iconClass: 'fa-solid fa-plug',
         requiredPermissions: ['PERM_ADMIN_MANAGE']

@@ -1,15 +1,370 @@
-<app-module-scaffold
-  title="Kết nối Kênh bán & Webhook"
-  subtitle="Cấu hình Facebook Fanpage, Pancake Webhook và kiểm tra trạng thái tích hợp"
-  iconClass="fa-solid fa-plug"
-  moduleBadge="CHANNEL INTEGRATION"
-  backendStatus="Skeleton Ready"
-  controllerRef="ChannelConfigController & FacebookWebhookController"
-  serviceRef="ChannelConfigService"
-  entityRef="ChannelConfig (channel_configs)"
-  [endpoints]="endpoints"
-  [features]="features"
-  [pingLoading]="pingLoading"
-  [pingResult]="pingResult"
-  (testConnection)="onTestConnection()"
-></app-module-scaffold>
+<div class="voie-page">
+  <section class="voie-page-header">
+    <div>
+      <h2 class="voie-page-title">
+        <i class="fa-solid fa-plug channels-title-icon" aria-hidden="true"></i>
+        Kết nối Facebook &amp; Kênh bán
+      </h2>
+      <p class="voie-page-subtitle">
+        Quản lý Fanpage kết nối, bảo mật Page Access Token và cấu hình Facebook Webhook.
+      </p>
+    </div>
+
+    <div class="voie-page-actions">
+      <button type="button" class="btn btn-secondary btn-sm" (click)="loadChannels()" [disabled]="loading">
+        <i class="fa-solid fa-rotate" [class.fa-spin]="loading" aria-hidden="true"></i>
+        <span>Làm mới</span>
+      </button>
+
+      <button type="button" class="btn btn-primary btn-sm" (click)="openCreateModal()">
+        <i class="fa-solid fa-plus" aria-hidden="true"></i>
+        <span>Thêm kênh bán</span>
+      </button>
+    </div>
+  </section>
+
+  <app-error-banner
+    [title]="pageError.title"
+    [message]="pageError.message"
+    [showRetry]="true"
+    (retry)="loadChannels()">
+  </app-error-banner>
+
+  <!-- KPI Summary -->
+  <section class="voie-stats-grid">
+    <div class="voie-stat-card">
+      <div>
+        <div class="voie-stat-label">Tổng kênh cấu hình</div>
+        <div class="voie-stat-value tabular-nums">{{ channels.length }}</div>
+        <div class="voie-stat-meta">Bảng channel_configs (MySQL)</div>
+      </div>
+      <span class="stat-icon stat-icon--indigo"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i></span>
+    </div>
+
+    <div class="voie-stat-card">
+      <div>
+        <div class="voie-stat-label">Kênh đang kết nối đủ</div>
+        <div class="voie-stat-value tabular-nums">{{ connectedCount }}</div>
+        <div class="voie-stat-meta">Có Token + bật Webhook</div>
+      </div>
+      <span class="stat-icon stat-icon--emerald"><i class="fa-solid fa-link" aria-hidden="true"></i></span>
+    </div>
+
+    <div class="voie-stat-card">
+      <div>
+        <div class="voie-stat-label">Webhook đang bật</div>
+        <div class="voie-stat-value tabular-nums">{{ webhookActiveCount }}</div>
+        <div class="voie-stat-meta">Cho phép nhận sự kiện feed/comment</div>
+      </div>
+      <span class="stat-icon stat-icon--blue"><i class="fa-solid fa-bolt" aria-hidden="true"></i></span>
+    </div>
+
+    <div class="voie-stat-card">
+      <div>
+        <div class="voie-stat-label">Đã lưu Access Token</div>
+        <div class="voie-stat-value tabular-nums">{{ tokenConfiguredCount }}</div>
+        <div class="voie-stat-meta">API luôn che mask ****</div>
+      </div>
+      <span class="stat-icon stat-icon--amber"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i></span>
+    </div>
+  </section>
+
+  <!-- Webhook Endpoint & Verification Card -->
+  <section class="voie-card webhook-guide-card">
+    <div class="webhook-guide-grid">
+      <div>
+        <div class="section-heading">
+          <i class="fa-brands fa-facebook" aria-hidden="true"></i>
+          <span>Thông số đăng ký Facebook Graph Webhook</span>
+        </div>
+        <p class="section-desc">
+          Dán URL callback dưới đây vào Meta Developers &rarr; Webhooks (Page &rarr; <code>feed</code>) và bật chữ ký <code>X-Hub-Signature-256</code> qua biến môi trường <code>FACEBOOK_APP_SECRET</code>.
+        </p>
+
+        <div class="endpoint-copy-row">
+          <code class="mono-code endpoint-code">{{ webhookCallbackUrl }}</code>
+          <button type="button" class="btn btn-outline btn-xs" (click)="copyText(webhookCallbackUrl, 'Callback URL')">
+            <i class="fa-regular fa-copy" aria-hidden="true"></i>
+            <span>Sao chép URL</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="verify-box">
+        <div class="section-heading">
+          <i class="fa-solid fa-shield-check" aria-hidden="true"></i>
+          <span>Xác minh cấu hình Verify Token Webhook</span>
+        </div>
+
+        <div class="verify-inputs">
+          <input
+            type="text"
+            class="form-control mono-code"
+            [(ngModel)]="verifyCheckToken"
+            placeholder="Nhập Verify Token đã đăng ký..." />
+          <input
+            type="text"
+            class="form-control mono-code verify-challenge-input"
+            [(ngModel)]="verifyCheckChallenge"
+            placeholder="Challenge" />
+          <button type="button" class="btn btn-primary btn-sm" (click)="runWebhookHandshakeCheck()" [disabled]="verifyingWebhook">
+            <i class="fa-solid" [ngClass]="verifyingWebhook ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></i>
+            <span>Xác minh</span>
+          </button>
+        </div>
+
+        <div
+          *ngIf="verifyResultMessage"
+          class="verify-result"
+          [class.is-ok]="verifyResultSuccess === true"
+          [class.is-fail]="verifyResultSuccess === false">
+          {{ verifyResultMessage }}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Channels Table -->
+  <section class="voie-card">
+    <div class="card-toolbar">
+      <div class="toolbar-title">
+        <strong>Danh sách Fanpage / Kênh bán</strong>
+        <span class="badge badge-draft tabular-nums">{{ channels.length }}</span>
+      </div>
+    </div>
+
+    <div *ngIf="loading" class="empty-block">
+      <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+      <span>Đang tải cấu hình kênh...</span>
+    </div>
+
+    <div *ngIf="!loading && channels.length === 0" class="empty-block">
+      <i class="fa-solid fa-plug-circle-xmark empty-icon" aria-hidden="true"></i>
+      <p>Chưa có kênh bán hoặc Fanpage nào được cấu hình trong hệ thống.</p>
+      <button type="button" class="btn btn-primary btn-sm" (click)="openCreateModal()">
+        <i class="fa-solid fa-plus" aria-hidden="true"></i>
+        <span>Thêm kênh bán đầu tiên</span>
+      </button>
+    </div>
+
+    <div *ngIf="!loading && channels.length > 0" class="table-responsive">
+      <table class="voie-table">
+        <thead>
+          <tr>
+            <th>Kênh / Nền tảng</th>
+            <th>Fanpage</th>
+            <th>Page Access Token (Masked)</th>
+            <th>Verify Token</th>
+            <th>Webhook</th>
+            <th>Trạng thái</th>
+            <th>Đồng bộ gần nhất</th>
+            <th class="text-right">Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let ch of channels">
+            <td>
+              <span class="badge badge-indigo">{{ getPlatformLabel(ch.platform) }}</span>
+            </td>
+            <td>
+              <div class="channel-name">{{ ch.page_name }}</div>
+              <div class="mono-code channel-id">ID: {{ ch.page_id }}</div>
+            </td>
+            <td>
+              <span *ngIf="ch.has_access_token && ch.access_token" class="badge badge-draft mono-code">
+                <i class="fa-solid fa-lock" aria-hidden="true"></i>
+                {{ ch.access_token }}
+              </span>
+              <span *ngIf="!ch.has_access_token" class="text-muted-sm">Chưa cấu hình token</span>
+            </td>
+            <td>
+              <div *ngIf="ch.verify_token" class="verify-token-cell">
+                <code class="mono-code">{{ ch.verify_token }}</code>
+                <button type="button" class="icon-btn" (click)="copyText(ch.verify_token, 'Verify Token')" title="Sao chép Verify Token">
+                  <i class="fa-regular fa-copy" aria-hidden="true"></i>
+                </button>
+                <button type="button" class="icon-btn" (click)="useChannelVerifyToken(ch)" title="Xác minh Verify Token Webhook">
+                  <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+                </button>
+              </div>
+              <span *ngIf="!ch.verify_token" class="text-muted-sm">Dùng mặc định hệ thống</span>
+            </td>
+            <td>
+              <button
+                type="button"
+                class="toggle-chip"
+                [class.is-on]="ch.webhook_enabled"
+                [disabled]="togglingMap[ch.id]"
+                (click)="toggleWebhook(ch)">
+                <i class="fa-solid" [ngClass]="ch.webhook_enabled ? 'fa-toggle-on' : 'fa-toggle-off'" aria-hidden="true"></i>
+                <span>{{ ch.webhook_enabled ? 'Đang bật' : 'Đang tắt' }}</span>
+              </button>
+            </td>
+            <td>
+              <span class="badge" [ngClass]="getStatusBadgeClass(ch.status)">
+                {{ getStatusLabel(ch.status) }}
+              </span>
+            </td>
+            <td>
+              <span *ngIf="ch.last_sync_at" class="tabular-nums">{{ ch.last_sync_at | date:'HH:mm dd/MM/yyyy' }}</span>
+              <span *ngIf="!ch.last_sync_at" class="text-muted-sm">Chưa nhận event</span>
+            </td>
+            <td class="text-right">
+              <div class="channel-row-actions">
+                <button
+                  *ngIf="ch.platform !== 'INTERNAL'"
+                  type="button"
+                  class="btn btn-outline btn-xs"
+                  [disabled]="verifyingMap[ch.id] || !ch.has_access_token"
+                  [title]="ch.has_access_token ? 'Kiểm tra kết nối Fanpage thực tế qua Graph API' : 'Cần cấu hình Page Access Token trước'"
+                  (click)="verifyChannel(ch)">
+                  <i class="fa-solid" [ngClass]="verifyingMap[ch.id] ? 'fa-spinner fa-spin' : 'fa-circle-check'" aria-hidden="true"></i>
+                  <span>Kiểm tra FB</span>
+                </button>
+
+                <button
+                  *ngIf="ch.platform !== 'INTERNAL'"
+                  type="button"
+                  class="btn btn-outline-primary btn-xs"
+                  [disabled]="syncingMap[ch.id] || !ch.has_access_token"
+                  [title]="ch.has_access_token ? 'Kéo bài viết và bình luận mới từ Facebook Page vào VOIE' : 'Cần cấu hình Page Access Token trước'"
+                  (click)="syncChannel(ch)">
+                  <i class="fa-solid fa-rotate" [class.fa-spin]="syncingMap[ch.id]" aria-hidden="true"></i>
+                  <span>Đồng bộ FB</span>
+                </button>
+
+                <button type="button" class="btn btn-outline btn-xs" (click)="openEditModal(ch)">
+                  <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                  <span>Cấu hình</span>
+                </button>
+
+                <button
+                  type="button"
+                  class="btn btn-outline btn-xs btn-danger-outline"
+                  title="Xóa cấu hình kênh"
+                  (click)="openDeleteChannelModal(ch)">
+                  <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<!-- MODAL: ADD / EDIT CHANNEL -->
+<app-modal-dialog
+  [open]="modalOpen"
+  [title]="editingChannel ? 'Cập nhật kênh ' + editingChannel.page_name : 'Thêm kết nối Fanpage / Kênh bán'"
+  subtitle="Access Token được mã hóa lưu trên server và chỉ hiển thị dạng che mờ ở danh sách."
+  (closed)="closeModal()">
+  <form [formGroup]="channelForm" (ngSubmit)="submitChannel()" class="modal-body">
+    <app-error-banner
+      [title]="modalError.title"
+      [message]="modalError.message"
+      [fieldErrors]="modalError.fieldErrors">
+    </app-error-banner>
+
+    <div class="form-row-2">
+      <div class="form-group">
+        <label class="form-label" for="ch-platform">Nền tảng <span class="req">*</span></label>
+        <select id="ch-platform" class="form-control" formControlName="platform">
+          <option *ngFor="let pf of platforms" [value]="pf">{{ getPlatformLabel(pf) }} ({{ pf }})</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="ch-page-id">Page ID <span class="req">*</span></label>
+        <input
+          id="ch-page-id"
+          type="text"
+          class="form-control mono-code"
+          formControlName="page_id"
+          placeholder="VD: 109283746501928" />
+        <span class="text-danger" *ngIf="channelForm.get('page_id')?.hasError('required') && channelForm.get('page_id')?.touched">
+          Vui lòng nhập Page ID.
+        </span>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="ch-page-name">Tên Fanpage / Kênh bán <span class="req">*</span></label>
+      <input
+        id="ch-page-name"
+        type="text"
+        class="form-control"
+        formControlName="page_name"
+        placeholder="VD: VOIE Menswear Official" />
+      <span class="text-danger" *ngIf="channelForm.get('page_name')?.hasError('required') && channelForm.get('page_name')?.touched">
+        Vui lòng nhập tên Fanpage.
+      </span>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="ch-access-token">
+        Page Access Token
+        <span *ngIf="editingChannel" class="token-hint">(bỏ trống nếu giữ nguyên token đang lưu)</span>
+      </label>
+      <input
+        id="ch-access-token"
+        type="password"
+        autocomplete="off"
+        class="form-control mono-code"
+        formControlName="access_token"
+        [placeholder]="editingChannel?.has_access_token ? 'Đã có token (' + editingChannel?.access_token + ') — nhập mới nếu muốn thay' : 'Dán Page Access Token từ Meta Developers...'" />
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="ch-verify-token">Webhook Verify Token</label>
+      <div class="token-gen-row">
+        <input
+          id="ch-verify-token"
+          type="text"
+          class="form-control mono-code"
+          formControlName="verify_token"
+          placeholder="VD: voie_wh_secret_2026" />
+        <button type="button" class="btn btn-outline btn-sm" (click)="generateVerifyToken()">
+          <i class="fa-solid fa-wand-sparkles" aria-hidden="true"></i>
+          <span>Tạo ngẫu nhiên</span>
+        </button>
+      </div>
+    </div>
+
+    <label class="checkbox-inline">
+      <input type="checkbox" formControlName="webhook_enabled" />
+      <span>Kích hoạt Webhook nhận bình luận Facebook tự động ngay</span>
+    </label>
+
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" (click)="closeModal()" [disabled]="savingChannel">Hủy</button>
+      <button type="submit" class="btn btn-primary" [disabled]="savingChannel">
+        <i class="fa-solid" [ngClass]="savingChannel ? 'fa-spinner fa-spin' : 'fa-floppy-disk'" aria-hidden="true"></i>
+        <span>{{ savingChannel ? 'Đang lưu...' : 'Lưu cấu hình kênh' }}</span>
+      </button>
+    </div>
+  </form>
+</app-modal-dialog>
+
+<!-- MODAL: DELETE CHANNEL CONFIRM -->
+<app-modal-dialog
+  [open]="deleteModalOpen"
+  title="Xác nhận xóa cấu hình kênh"
+  subtitle="Xóa Fanpage hoặc kênh này khỏi danh sách kết nối của VOIE."
+  (closed)="closeDeleteChannelModal()">
+  <div class="modal-body" *ngIf="channelPendingDelete">
+    <p class="confirm-delete-text">
+      Bạn có chắc muốn xóa kênh <strong>{{ channelPendingDelete.page_name }}</strong>
+      (<span class="mono-code">{{ channelPendingDelete.page_id }}</span>)?
+    </p>
+
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" (click)="closeDeleteChannelModal()" [disabled]="deletingChannel">Hủy</button>
+      <button type="button" class="btn btn-danger" (click)="confirmDeleteChannel()" [disabled]="deletingChannel">
+        <i class="fa-solid" [ngClass]="deletingChannel ? 'fa-spinner fa-spin' : 'fa-trash'" aria-hidden="true"></i>
+        <span>{{ deletingChannel ? 'Đang xóa...' : 'Xóa kênh' }}</span>
+      </button>
+    </div>
+  </div>
+</app-modal-dialog>

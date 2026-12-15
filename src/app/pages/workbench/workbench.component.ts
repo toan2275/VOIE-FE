@@ -1,5 +1,6 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
-import { Subject, takeUntil } from 'rxjs';
+import { ActivatedRoute } from '@angular/router';
+import { Subject, interval, takeUntil } from 'rxjs';
 import {
   CreateConversationRequest,
   UpdateConversationStatusRequest
@@ -79,11 +80,23 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
     { key: 'PRICE_NOTE', label: 'Ghi chú giá' }
   ];
 
-  // Global status & LLM config
+  // Global status & optional assistant config
   llmStatus: LlmStatusResponse | null = null;
   useLlm = false;
   selectedLlmProvider: 'auto' | 'gemini' | 'openai' | 'offline' = 'auto';
   autoAnalyzeOnCustomerMsg = true;
+
+  // 3-Column Layout & Clean SaaS UI state
+  rightPanelTab: 'order' | 'insights' = 'order';
+  showTurnHighlights = false;
+  readonly requiredOrderKeys: Array<{ key: string; label: string }> = [
+    { key: 'ITEM', label: 'Sản phẩm' },
+    { key: 'ATTR_COLOR', label: 'Màu sắc' },
+    { key: 'ATTR_SIZE', label: 'Size' },
+    { key: 'QTY', label: 'Số lượng' },
+    { key: 'PHONE', label: 'SĐT' },
+    { key: 'ADDR', label: 'Địa chỉ' }
+  ];
 
   // Catalog reference for manual draft-order selection
   catalogProducts: ProductResponse[] = [];
@@ -140,10 +153,12 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
   draftOrderNote = '';
   draftLines: EditableOrderLine[] = [];
 
+  private requestedConversationId: string | null = null;
   private crmLookupTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly destroy$ = new Subject<void>();
 
   constructor(
+    private route: ActivatedRoute,
     private conversationService: ConversationInboxService,
     private llmService: LlmService,
     private draftOrderService: DraftOrderService,
@@ -157,7 +172,31 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     const prefs = this.preferencesService.getPreferences();
     this.selectedLlmProvider = prefs.llmProvider || 'auto';
+    this.requestedConversationId = this.route.snapshot.queryParamMap.get('conversationId');
     this.loadInitialWorkspace();
+
+    this.route.queryParamMap.pipe(takeUntil(this.destroy$)).subscribe((params) => {
+      const targetId = params.get('conversationId');
+      if (targetId && targetId !== this.activeConversation?.id) {
+        this.requestedConversationId = targetId;
+        this.openRequestedOrFirstConversation();
+      }
+    });
+
+    this.conversationService.syncEvents$
+      .pipe(takeUntil(this.destroy$))
+      .subscribe((convId) => {
+        this.silentRefreshWorkspace(convId);
+      });
+
+    interval(5000)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(() => {
+        if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
+          return;
+        }
+        this.silentRefreshWorkspace();
+      });
   }
 
   ngOnDestroy(): void {
@@ -217,7 +256,9 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
           this.loadingConversations = false;
           this.conversations = res.data?.content || [];
           const activeId = this.activeConversation?.id;
-          if (activeId && this.conversations.some((c) => c.id === activeId)) {
+          if (this.requestedConversationId) {
+            this.openRequestedOrFirstConversation();
+          } else if (activeId && this.conversations.some((c) => c.id === activeId)) {
             const summary = this.conversations.find((c) => c.id === activeId);
             if (summary && this.activeConversation) {
               this.activeConversation = { ...this.activeConversation, ...summary, messages: this.activeConversation.messages };
@@ -242,6 +283,72 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
 
   onSearchSubmit(): void {
     this.loadConversations(false);
+  }
+
+  private silentRefreshWorkspace(targetConvId?: string): void {
+    if (this.loadingConversations || this.loadingThread || this.sendingMessage || this.analyzingAi || this.createModalOpen) {
+      return;
+    }
+
+    this.conversationService
+      .getConversations(this.statusFilter, 0, 40, this.searchKeyword)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (res) => {
+          const freshList = res.data?.content || [];
+          this.conversations = freshList;
+          const activeId = this.activeConversation?.id;
+          if (!activeId) {
+            return;
+          }
+          if (targetConvId && targetConvId !== '*' && targetConvId !== activeId) {
+            return;
+          }
+          const summary = freshList.find((c) => c.id === activeId);
+          const currentCount = this.activeConversation?.messages?.length ?? 0;
+          const previewChanged = summary && summary.last_message_preview !== this.activeConversation?.last_message_preview;
+          const shouldReloadActive = previewChanged || (targetConvId && (targetConvId === activeId || targetConvId === '*'));
+          if (!shouldReloadActive) {
+            return;
+          }
+          this.conversationService
+            .getConversationById(activeId)
+            .pipe(takeUntil(this.destroy$))
+            .subscribe({
+              next: (detailRes) => {
+                const detail = detailRes.data;
+                if (!detail || this.activeConversation?.id !== activeId) {
+                  return;
+                }
+                const nextMessages = detail.messages || [];
+                const added = nextMessages.length > currentCount;
+                this.activeConversation = detail;
+                if (added) {
+                  for (const msg of nextMessages) {
+                    this.selectedMessageIds.add(msg.id);
+                  }
+                  this.restoreOrRunAiForThread(detail);
+                }
+              },
+              error: () => void 0
+            });
+        },
+        error: () => void 0
+      });
+  }
+
+  private openRequestedOrFirstConversation(): void {
+    const targetId = this.requestedConversationId;
+    if (!targetId) {
+      return;
+    }
+    this.requestedConversationId = null;
+    const match = this.conversations.find((c) => c.id === targetId);
+    if (match) {
+      this.selectConversation(match);
+      return;
+    }
+    this.selectConversation({ id: targetId } as ConversationSessionResponse);
   }
 
   selectConversation(session: ConversationSessionResponse): void {
@@ -437,6 +544,7 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
           if (text === this.composerText.trim()) {
             this.composerText = '';
           }
+          this.conversationService.notifyConversationUpdated(convId);
           this.loadConversations(false);
 
           if (senderType === 'CUSTOMER' && this.autoAnalyzeOnCustomerMsg) {
@@ -553,7 +661,7 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
     this.toastr.info(`Đã đưa ${advice.sku} (${advice.product_name}) vào đơn hàng nháp.`);
   }
 
-  suggestQuestionForField(fieldKey: string): void {
+  suggestQuestionForField(fieldKey: string, insertToComposer = false): void {
     const field = this.m3Extraction?.fields?.[fieldKey];
     if (!field) {
       return;
@@ -572,8 +680,13 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
         next: (res) => {
           this.quickQuestionLoadingField = null;
           if (res.data) {
-            this.quickSuggestedQuestion = res.data.question;
-            this.quickQuestionProvider = res.data.provider_used;
+            if (insertToComposer) {
+              this.composerText = res.data.question;
+              this.toastr.info('Đã chèn câu hỏi vào khung trả lời.');
+            } else {
+              this.quickSuggestedQuestion = res.data.question;
+              this.quickQuestionProvider = res.data.provider_used;
+            }
           }
         },
         error: (err) => {
@@ -581,6 +694,42 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
           this.toastr.error(this.apiError.normalize(err, 'Không sinh được câu hỏi gợi ý').message);
         }
       });
+  }
+
+  get missingRequiredFields(): Array<{ key: string; label: string }> {
+    if (!this.m3Extraction?.fields) {
+      return [];
+    }
+    return this.requiredOrderKeys.filter((item) => {
+      const f = this.m3Extraction?.fields?.[item.key];
+      return !f || f.status !== 'FOUND';
+    });
+  }
+
+  getChannelDisplayLabel(channel?: string | null): string {
+    switch ((channel || '').toUpperCase()) {
+      case 'FACEBOOK':
+        return 'Facebook';
+      case 'ZALO':
+        return 'Zalo';
+      case 'PANCAKE':
+        return 'VOIE Shop';
+      default:
+        return channel || 'Trực tiếp';
+    }
+  }
+
+  getCustomerInitial(name?: string | null): string {
+    const clean = (name || '').trim();
+    return clean ? clean.charAt(0).toUpperCase() : 'K';
+  }
+
+  onChatComposerKeydown(event: Event): void {
+    const keyEvent = event as KeyboardEvent;
+    if ((keyEvent.ctrlKey || keyEvent.metaKey) && keyEvent.key === 'Enter') {
+      event.preventDefault();
+      this.submitComposerMessage();
+    }
   }
 
   runNormalizerTool(): void {
@@ -840,7 +989,7 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
       (m) => this.selectedMessageIds.size === 0 || this.selectedMessageIds.has(m.id)
     );
     const joined = msgs.map((m) => m.message_text.trim()).filter(Boolean).join('\n');
-    return joined || 'Đơn hàng tạo từ Pancake AI';
+    return joined || 'Đơn hàng tạo từ Chốt đơn Pancake';
   }
 
   private buildSafeEvidenceSpans(rawMessage: string): EvidenceSpanRequest[] {
