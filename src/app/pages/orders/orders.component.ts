@@ -9,6 +9,7 @@ import {
   toUiError
 } from '../../helper/catalog-utils';
 import { AuthService } from '../../service/AuthService/auth-service.service';
+import { ConversationInboxService } from '../../service/ConversationService/conversation-inbox.service';
 import { DraftOrderService } from '../../service/DraftOrderService/draft-order.service';
 import { ApiErrorService } from '../../service/SystemService/api-error.service';
 import { ToastrService } from '../../service/SystemService/toastr.service';
@@ -42,6 +43,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
   constructor(
     private draftOrderService: DraftOrderService,
     private authService: AuthService,
+    private conversationInboxService: ConversationInboxService,
     private apiError: ApiErrorService,
     private toastr: ToastrService
   ) {}
@@ -130,6 +132,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
               this.selectedOrder = updated;
             }
           }
+          this.conversationInboxService.notifyConversationUpdated('*');
           this.toastr.success(`Đã cập nhật trạng thái đơn hàng sang ${this.getStatusLabel(this.reviewTargetStatus)}.`);
         },
         error: (err) => {

@@ -32,6 +32,7 @@ import { ConversationStatus } from '../../helper/enums/ConversationStatus';
 import { EntityLabel } from '../../helper/enums/EntityLabel';
 import { FieldStatus } from '../../helper/enums/FieldStatus';
 import { MessageSenderType } from '../../helper/enums/MessageSenderType';
+import { OrderStatus } from '../../helper/enums/OrderStatus';
 import {
   UiErrorState,
   emptyUiError,
@@ -46,6 +47,8 @@ import { LlmService } from '../../service/LlmService/llm.service';
 import { ApiErrorService } from '../../service/SystemService/api-error.service';
 import { ToastrService } from '../../service/SystemService/toastr.service';
 import { VoiePreferencesService } from '../../service/SystemService/voie-preferences.service';
+
+export type ConversationQueueFilter = 'ACTIVE' | ConversationStatus | 'ALL';
 
 export interface EditableOrderLine {
   sku: string;
@@ -106,7 +109,7 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
   conversationsError: UiErrorState = emptyUiError();
   conversations: ConversationSessionResponse[] = [];
   searchKeyword = '';
-  statusFilter: ConversationStatus | '' = '';
+  statusFilter: ConversationQueueFilter = 'ACTIVE';
 
   // Active thread (Zone 2)
   loadingThread = false;
@@ -248,8 +251,12 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
     this.loadingConversations = true;
     this.conversationsError = emptyUiError();
 
+    const apiStatus: ConversationStatus | '' =
+      this.statusFilter === 'ACTIVE' || this.statusFilter === 'ALL' ? '' : this.statusFilter;
+    const activeOnly = this.statusFilter === 'ACTIVE';
+
     this.conversationService
-      .getConversations(this.statusFilter, 0, 40, this.searchKeyword)
+      .getConversations(apiStatus, 0, 40, this.searchKeyword, activeOnly)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (res) => {
@@ -276,9 +283,9 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
       });
   }
 
-  onFilterStatusChange(status: ConversationStatus | ''): void {
+  onFilterStatusChange(status: ConversationQueueFilter): void {
     this.statusFilter = status;
-    this.loadConversations(false);
+    this.loadConversations(true);
   }
 
   onSearchSubmit(): void {
@@ -290,8 +297,12 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
       return;
     }
 
+    const apiStatus: ConversationStatus | '' =
+      this.statusFilter === 'ACTIVE' || this.statusFilter === 'ALL' ? '' : this.statusFilter;
+    const activeOnly = this.statusFilter === 'ACTIVE';
+
     this.conversationService
-      .getConversations(this.statusFilter, 0, 40, this.searchKeyword)
+      .getConversations(apiStatus, 0, 40, this.searchKeyword, activeOnly)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (res) => {
@@ -307,7 +318,15 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
           const summary = freshList.find((c) => c.id === activeId);
           const currentCount = this.activeConversation?.messages?.length ?? 0;
           const previewChanged = summary && summary.last_message_preview !== this.activeConversation?.last_message_preview;
-          const shouldReloadActive = previewChanged || (targetConvId && (targetConvId === activeId || targetConvId === '*'));
+          const statusChanged =
+            (summary &&
+              (summary.status !== this.activeConversation?.status ||
+                summary.linked_draft_order_status !== this.activeConversation?.linked_draft_order_status)) ||
+            targetConvId === '*';
+          const shouldReloadActive =
+            previewChanged ||
+            statusChanged ||
+            (targetConvId && (targetConvId === activeId || targetConvId === '*'));
           if (!shouldReloadActive) {
             return;
           }
@@ -571,6 +590,9 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
           if (res.data) {
             this.activeConversation = res.data;
             this.updateConversationSummaryInList(res.data);
+            if (this.statusFilter === 'ACTIVE' && (nextStatus === 'CLOSED' || nextStatus === 'CONVERTED_TO_ORDER')) {
+              this.loadConversations(false);
+            }
             this.toastr.success(`Đã chuyển trạng thái hội thoại sang ${this.getStatusLabel(nextStatus)}.`);
           }
         },
@@ -969,9 +991,14 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
               status: 'CONVERTED_TO_ORDER',
               linked_draft_order_id: this.lastSavedOrder.id,
               linked_draft_order_code: this.lastSavedOrder.order_code,
+              linked_draft_order_status: this.lastSavedOrder.status,
               unread_count: 0
             };
             this.updateConversationSummaryInList(this.activeConversation);
+            if (this.statusFilter === 'ACTIVE') {
+              this.loadConversations(false);
+            }
+            this.conversationService.notifyConversationUpdated(this.activeConversation.id);
             this.toastr.success(`Đã tạo đơn hàng nháp ${this.lastSavedOrder.order_code}!`);
           }
         },
@@ -1096,7 +1123,7 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
       case 'IN_PROGRESS':
         return 'badge-info';
       case 'CONVERTED_TO_ORDER':
-        return 'badge-success';
+        return 'badge-indigo';
       case 'CLOSED':
         return 'badge-draft';
       default:
@@ -1111,11 +1138,65 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
       case 'IN_PROGRESS':
         return 'Đang tư vấn';
       case 'CONVERTED_TO_ORDER':
-        return 'Đã chốt đơn';
+        return 'Chờ duyệt đơn';
       case 'CLOSED':
         return 'Đã đóng';
       default:
         return 'Mở';
+    }
+  }
+
+  getLinkedOrderStatus(conv?: ConversationSessionResponse | null): OrderStatus | null {
+    if (!conv) {
+      return null;
+    }
+    if (this.lastSavedOrder && conv.linked_draft_order_id === this.lastSavedOrder.id) {
+      return this.lastSavedOrder.status;
+    }
+    return conv.linked_draft_order_status ?? null;
+  }
+
+  getLinkedOrderBadgeClass(orderStatus?: OrderStatus | null): string {
+    switch (orderStatus) {
+      case 'CONFIRMED':
+        return 'badge-success';
+      case 'REJECTED':
+        return 'badge-danger';
+      case 'CANCELLED':
+        return 'badge-draft';
+      case 'PENDING_REVIEW':
+        return 'badge-warning';
+      default:
+        return 'badge-indigo';
+    }
+  }
+
+  getLinkedOrderLabel(orderStatus?: OrderStatus | null): string {
+    switch (orderStatus) {
+      case 'CONFIRMED':
+        return 'Đã chốt đơn';
+      case 'REJECTED':
+        return 'Đã từ chối';
+      case 'CANCELLED':
+        return 'Đã hủy';
+      case 'PENDING_REVIEW':
+        return 'Chờ duyệt';
+      default:
+        return 'Đã lên đơn';
+    }
+  }
+
+  getLinkedOrderAlertClass(orderStatus?: OrderStatus | null): string {
+    switch (orderStatus) {
+      case 'CONFIRMED':
+        return 'voie-alert--success';
+      case 'REJECTED':
+        return 'voie-alert--error';
+      case 'PENDING_REVIEW':
+      case 'CANCELLED':
+        return 'voie-alert--warning';
+      default:
+        return 'voie-alert--info';
     }
   }
 

@@ -47,11 +47,15 @@ export class ConversationInboxService {
     status?: ConversationStatus | '',
     page = 0,
     size = 20,
-    keyword?: string
+    keyword?: string,
+    activeOnly?: boolean
   ): Observable<ApiResponse<PageResponse<ConversationSessionResponse>>> {
     let params = new HttpParams().set('page', page).set('size', size);
     if (status) {
       params = params.set('status', status);
+    }
+    if (activeOnly) {
+      params = params.set('activeOnly', 'true');
     }
     if (keyword && keyword.trim()) {
       params = params.set('keyword', keyword.trim());
