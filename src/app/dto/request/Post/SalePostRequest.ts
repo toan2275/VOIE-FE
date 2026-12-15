@@ -13,6 +13,7 @@ export interface CreateSalePostRequest {
   auto_reply_enabled?: boolean;
   auto_create_order_enabled?: boolean;
   status?: PostStatus;
+  publish_to_facebook?: boolean;
 }
 
 export interface UpdateSalePostRequest {
@@ -25,6 +26,7 @@ export interface UpdateSalePostRequest {
   auto_reply_enabled?: boolean;
   auto_create_order_enabled?: boolean;
   status?: PostStatus;
+  publish_to_facebook?: boolean;
 }
 
 export interface CreatePostCommentRequest {
@@ -41,4 +43,16 @@ export interface ApproveCommentReplyRequest {
 export interface RegenerateCommentReplyRequest {
   use_llm?: boolean;
   llm?: LlmOptionsRequest;
+}
+
+export interface OpenShopInboxRequest {
+  customer_name?: string;
+  thread_token?: string;
+  initial_message?: string;
+}
+
+export interface SendShopInboxMessageRequest {
+  author_name?: string;
+  thread_token?: string;
+  message_text: string;
 }

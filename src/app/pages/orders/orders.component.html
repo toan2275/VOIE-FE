@@ -4,10 +4,10 @@
       <div>
         <h2 class="voie-page-title">
           <i class="fa-solid fa-file-invoice orders-title-icon" aria-hidden="true"></i>
-          Đơn hàng nháp (Draft Orders)
+          Quản lý Đơn hàng
         </h2>
         <p class="voie-page-subtitle">
-          Quản lý tập trung đơn hàng nháp trích xuất từ Pancake AI, kiểm tra bằng chứng và duyệt HITL.
+          Theo dõi đơn hàng lên từ hội thoại, kiểm tra thông tin giao nhận và duyệt chốt đơn.
         </p>
       </div>
     </div>
@@ -16,7 +16,7 @@
       <span class="badge badge-indigo tabular-nums">Tổng: {{ totalElements }} đơn</span>
       <a routerLink="/workbench" class="btn btn-primary btn-sm">
         <i class="fa-solid fa-comments-dollar" aria-hidden="true"></i>
-        <span>Về Pancake AI</span>
+        <span>Mở Chốt đơn Pancake</span>
       </a>
       <button type="button" class="btn btn-secondary btn-sm" (click)="loadOrders()" [disabled]="loading">
         <i class="fa-solid fa-rotate" [ngClass]="{ 'fa-spin': loading }" aria-hidden="true"></i>
@@ -143,7 +143,7 @@
     <div class="modal-header">
       <div>
         <h3 class="modal-title">Chi tiết đơn hàng #{{ selectedOrder.order_code }}</h3>
-        <p class="modal-subtitle">Engine: {{ selectedOrder.extraction_engine || 'M3_hybrid_ner_norm' }}</p>
+        <p class="modal-subtitle">Nguồn tạo: Chốt đơn từ hội thoại / bài đăng</p>
       </div>
       <button type="button" class="modal-close-btn" (click)="closeDetail()" aria-label="Đóng">
         <i class="fa-solid fa-xmark" aria-hidden="true"></i>
@@ -174,7 +174,7 @@
     <div class="modal-header">
       <div>
         <h3 class="modal-title">{{ getStatusLabel(reviewTargetStatus) }} — #{{ reviewTargetOrder.order_code }}</h3>
-        <p class="modal-subtitle">Thao tác kiểm duyệt HITL có kiểm soát tồn kho &amp; khóa lạc quan (@Version).</p>
+        <p class="modal-subtitle">Xác nhận sẽ kiểm tra tồn kho thực tế và cập nhật trạng thái đơn hàng.</p>
       </div>
       <button type="button" class="modal-close-btn" (click)="closeReviewModal()" aria-label="Đóng">
         <i class="fa-solid fa-xmark" aria-hidden="true"></i>

@@ -28,6 +28,7 @@ import { OrdersComponent } from './pages/orders/orders.component';
 import { RbacComponent } from './pages/rbac/rbac.component';
 import { ReportsComponent } from './pages/reports/reports.component';
 import { SalePostsComponent } from './pages/sale-posts/sale-posts.component';
+import { ShopComponent } from './pages/shop/shop.component';
 import { UsersComponent } from './pages/users/users.component';
 import { WorkbenchComponent } from './pages/workbench/workbench.component';
 import { HasAnyPermissionDirective } from './security/directives/has-any-permission.directive';
@@ -63,6 +64,7 @@ import { ToastrComponent } from './share/toastr/toastr.component';
     ReportsComponent,
     AuditLogsComponent,
     HitlFeedbackComponent,
+    ShopComponent,
     ProfileComponent,
     ChangePasswordComponent,
     SettingsComponent,

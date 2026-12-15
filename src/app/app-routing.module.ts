@@ -18,6 +18,7 @@ import { OrdersComponent } from './pages/orders/orders.component';
 import { RbacComponent } from './pages/rbac/rbac.component';
 import { ReportsComponent } from './pages/reports/reports.component';
 import { SalePostsComponent } from './pages/sale-posts/sale-posts.component';
+import { ShopComponent } from './pages/shop/shop.component';
 import { UsersComponent } from './pages/users/users.component';
 import { WorkbenchComponent } from './pages/workbench/workbench.component';
 import { AuthGuard } from './security/guards/auth.guard';
@@ -28,6 +29,14 @@ const routes: Routes = [
   { path: 'home', redirectTo: 'login', pathMatch: 'full' },
   { path: 'login', component: LoginComponent, canActivate: [GuestGuard] },
   { path: 'register', component: RegisterComponent, canActivate: [GuestGuard] },
+  {
+    path: 'shop',
+    component: ShopComponent,
+    data: {
+      title: 'Cửa hàng VOIE Store',
+      subtitle: 'Xem bài viết mở bán và đặt hàng trực tiếp'
+    }
+  },
 
   {
     path: 'dashboard',
@@ -62,8 +71,8 @@ const routes: Routes = [
     component: WorkbenchComponent,
     canActivate: [AuthGuard],
     data: {
-      title: 'VOIE – Pancake AI',
-      subtitle: 'Tích hợp Hội thoại Pancake, Trợ lý LLM & CSKH, AI trích xuất M3 và Đơn hàng nháp',
+      title: 'Chốt đơn Pancake',
+      subtitle: 'Quản lý hội thoại khách hàng và lên đơn trực tiếp',
       permissions: ['PERM_ORDER_EXTRACT']
     }
   },
@@ -77,8 +86,8 @@ const routes: Routes = [
     component: SalePostsComponent,
     canActivate: [AuthGuard],
     data: {
-      title: 'Bài đăng & Bình luận AI',
-      subtitle: 'Khung module bài đăng bán áo và phản hồi bình luận AI',
+      title: 'Bài đăng & Bình luận',
+      subtitle: 'Quản lý bài viết bán hàng, phản hồi bình luận và lên đơn',
       permissions: ['PERM_POST_READ']
     }
   },
@@ -102,8 +111,8 @@ const routes: Routes = [
     component: OrdersComponent,
     canActivate: [AuthGuard],
     data: {
-      title: 'Đơn hàng nháp',
-      subtitle: 'Khung module quản lý đơn hàng trích xuất & HITL',
+      title: 'Quản lý Đơn hàng',
+      subtitle: 'Theo dõi đơn hàng từ hội thoại và duyệt chốt đơn',
       permissions: ['PERM_ORDER_READ']
     }
   },
@@ -113,7 +122,7 @@ const routes: Routes = [
     canActivate: [AuthGuard],
     data: {
       title: 'Khách hàng (CRM)',
-      subtitle: 'Khung module danh bạ khách hàng theo SĐT',
+      subtitle: 'Danh bạ khách hàng theo số điện thoại và lịch sử mua hàng',
       permissions: ['PERM_ORDER_READ']
     }
   },
@@ -162,8 +171,8 @@ const routes: Routes = [
     component: ChannelsComponent,
     canActivate: [AuthGuard],
     data: {
-      title: 'Kết nối Kênh & Webhook',
-      subtitle: 'Khung module cấu hình Facebook Fanpage & Webhook',
+      title: 'Kết nối Facebook & Kênh',
+      subtitle: 'Cấu hình Facebook Fanpage, bảo mật token và Webhook thời gian thực',
       permissions: ['PERM_ADMIN_MANAGE']
     }
   },

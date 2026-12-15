@@ -4,13 +4,14 @@ import { Observable } from 'rxjs';
 import { BaseURL } from '../../../environments/BaseURL';
 import { UpsertChannelConfigRequest } from '../../dto/request/Channel/ChannelConfigRequest';
 import { ApiResponse } from '../../dto/response/ApiResponse';
-import { ChannelConfigResponse } from '../../dto/response/Channel/ChannelConfigResponse';
+import { ChannelConfigResponse, ChannelSyncResponse } from '../../dto/response/Channel/ChannelConfigResponse';
 
 @Injectable({
   providedIn: 'root'
 })
 export class ChannelConfigService {
   private readonly apiUrl = `${BaseURL.API_URL}channels`;
+  private readonly webhookUrl = `${BaseURL.API_URL}webhooks/facebook`;
 
   constructor(private http: HttpClient) {}
 
@@ -29,5 +30,31 @@ export class ChannelConfigService {
       null,
       { params }
     );
+  }
+
+  verifyChannel(id: string): Observable<ApiResponse<ChannelConfigResponse>> {
+    return this.http.post<ApiResponse<ChannelConfigResponse>>(
+      `${this.apiUrl}/${encodeURIComponent(id)}/verify`,
+      {}
+    );
+  }
+
+  syncChannel(id: string): Observable<ApiResponse<ChannelSyncResponse>> {
+    return this.http.post<ApiResponse<ChannelSyncResponse>>(
+      `${this.apiUrl}/${encodeURIComponent(id)}/sync`,
+      {}
+    );
+  }
+
+  deleteChannel(id: string): Observable<ApiResponse<void>> {
+    return this.http.delete<ApiResponse<void>>(`${this.apiUrl}/${encodeURIComponent(id)}`);
+  }
+
+  verifyWebhookChallenge(verifyToken: string, challenge = 'VOIE_HANDSHAKE_OK'): Observable<string> {
+    const params = new HttpParams()
+      .set('hub.mode', 'subscribe')
+      .set('hub.verify_token', verifyToken)
+      .set('hub.challenge', challenge);
+    return this.http.get(this.webhookUrl, { params, responseType: 'text' });
   }
 }
