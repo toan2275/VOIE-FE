@@ -7,9 +7,6 @@
       </div>
       <div>
         <h2 class="voie-page-title">Chốt đơn Pancake</h2>
-        <p class="voie-page-subtitle">
-          Quản lý hội thoại đa kênh, tư vấn khách hàng và lên đơn trực tiếp.
-        </p>
       </div>
     </div>
 
@@ -175,6 +172,30 @@
           </div>
         </button>
       </div>
+
+      <footer *ngIf="totalConversations > 0" class="zone-footer-pagination">
+        <span class="tabular-nums">Trang {{ conversationsPage + 1 }} / {{ totalConversationsPages }}</span>
+        <div class="pagination-btns">
+          <button
+            type="button"
+            class="btn btn-outline btn-xs"
+            (click)="goToConversationsPage(conversationsPage - 1)"
+            [disabled]="conversationsPage === 0"
+            title="Trang trước"
+            aria-label="Trang trước">
+            &lt;&lt;
+          </button>
+          <button
+            type="button"
+            class="btn btn-outline btn-xs"
+            (click)="goToConversationsPage(conversationsPage + 1)"
+            [disabled]="conversationsPage + 1 >= totalConversationsPages"
+            title="Trang sau"
+            aria-label="Trang sau">
+            &gt;&gt;
+          </button>
+        </div>
+      </footer>
     </aside>
 
     <!-- ═══════════════ COLUMN 2: KHUNG CHAT CHÍNH ═══════════════ -->
@@ -452,8 +473,17 @@
             <div class="voie-alert__content">
               <i class="fa-solid fa-user-check" aria-hidden="true"></i>
               <div>
-                <strong>Khách quen ({{ matchedCrmCustomer.tier }} • {{ matchedCrmCustomer.total_orders }} đơn):</strong>
-                <div>{{ matchedCrmCustomer.full_name || matchedCrmCustomer.phone }}</div>
+                <strong>
+                  Khách quen
+                  <span class="badge" [ngClass]="getCrmTierBadgeClass(matchedCrmCustomer.tier)">
+                    {{ getCrmTierLabel(matchedCrmCustomer.tier) }}
+                  </span>
+                  • {{ matchedCrmCustomer.total_orders }} đơn
+                </strong>
+                <div>
+                  {{ matchedCrmCustomer.full_name || matchedCrmCustomer.phone }}
+                  <span *ngIf="isVipCrmCustomer(matchedCrmCustomer.tier)"> • Ưu tiên chăm sóc VIP</span>
+                </div>
               </div>
             </div>
             <button type="button" class="btn btn-outline-primary btn-xs" (click)="fillFromCrmCustomer()">

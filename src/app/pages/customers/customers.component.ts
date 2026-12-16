@@ -2,7 +2,19 @@ import { Component, OnDestroy, OnInit } from '@angular/core';
 import { Subject, takeUntil } from 'rxjs';
 import { UpsertCustomerRequest } from '../../dto/request/Customer/CustomerRequest';
 import { CustomerResponse } from '../../dto/response/Customer/CustomerResponse';
-import { UiErrorState, emptyUiError, toUiError } from '../../helper/catalog-utils';
+import {
+  CATALOG_PAGE_SIZE_OPTIONS,
+  DEFAULT_CATALOG_PAGE_SIZE,
+  UiErrorState,
+  emptyUiError,
+  toUiError
+} from '../../helper/catalog-utils';
+import {
+  CUSTOMER_TIER_OPTIONS,
+  getCustomerTierBadgeClass,
+  getCustomerTierLabel,
+  normalizeCustomerTier
+} from '../../helper/customer-tier-utils';
 import { AuthService } from '../../service/AuthService/auth-service.service';
 import { CustomerService } from '../../service/CustomerService/customer.service';
 import { ApiErrorService } from '../../service/SystemService/api-error.service';
@@ -20,9 +32,12 @@ export class CustomersComponent implements OnInit, OnDestroy {
   totalElements = 0;
   keyword = '';
   page = 0;
-  size = 20;
+  size = DEFAULT_CATALOG_PAGE_SIZE;
+  readonly pageSizeOptions = CATALOG_PAGE_SIZE_OPTIONS;
 
   canCreateCustomer = false;
+
+  readonly tierOptions = CUSTOMER_TIER_OPTIONS;
 
   modalOpen = false;
   savingCustomer = false;
@@ -32,7 +47,7 @@ export class CustomersComponent implements OnInit, OnDestroy {
     phone: '',
     email: '',
     default_address: '',
-    tier: 'STANDARD',
+    tier: 'BRONZE',
     note: ''
   };
 
@@ -86,6 +101,17 @@ export class CustomersComponent implements OnInit, OnDestroy {
     this.loadCustomers();
   }
 
+  onPageChange(nextPage: number): void {
+    this.page = nextPage;
+    this.loadCustomers();
+  }
+
+  onPageSizeChange(nextSize: number): void {
+    this.size = nextSize;
+    this.page = 0;
+    this.loadCustomers();
+  }
+
   openCreateModal(): void {
     this.formError = emptyUiError();
     this.formModel = {
@@ -93,7 +119,7 @@ export class CustomersComponent implements OnInit, OnDestroy {
       phone: '',
       email: '',
       default_address: '',
-      tier: 'STANDARD',
+      tier: 'BRONZE',
       note: ''
     };
     this.modalOpen = true;
@@ -106,7 +132,7 @@ export class CustomersComponent implements OnInit, OnDestroy {
       phone: customer.phone,
       email: customer.email || '',
       default_address: customer.default_address || '',
-      tier: customer.tier || 'STANDARD',
+      tier: normalizeCustomerTier(customer.tier),
       note: customer.note || ''
     };
     this.modalOpen = true;
@@ -131,7 +157,7 @@ export class CustomersComponent implements OnInit, OnDestroy {
         phone: this.formModel.phone.trim(),
         email: this.formModel.email?.trim() || undefined,
         default_address: this.formModel.default_address?.trim() || undefined,
-        tier: this.formModel.tier || 'STANDARD',
+        tier: this.formModel.tier || 'BRONZE',
         note: this.formModel.note?.trim() || undefined
       })
       .pipe(takeUntil(this.destroy$))
@@ -150,17 +176,10 @@ export class CustomersComponent implements OnInit, OnDestroy {
   }
 
   getTierBadgeClass(tier: string): string {
-    switch ((tier || '').toUpperCase()) {
-      case 'VIP':
-      case 'GOLD':
-        return 'badge-warning';
-      case 'RETURNING':
-      case 'SILVER':
-        return 'badge-indigo';
-      case 'RISK':
-        return 'badge-danger';
-      default:
-        return 'badge-draft';
-    }
+    return getCustomerTierBadgeClass(tier);
+  }
+
+  getTierLabel(tier: string): string {
+    return getCustomerTierLabel(tier);
   }
 }

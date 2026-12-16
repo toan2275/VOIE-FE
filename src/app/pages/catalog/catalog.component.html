@@ -6,9 +6,6 @@
         <i class="fa-solid fa-shirt catalog-title-icon" aria-hidden="true"></i>
         Catalog Sản phẩm VOIE
       </h2>
-      <p class="voie-page-subtitle">
-        Từ điển chuẩn cho shop áo và mô hình AI trích xuất: nhóm áo, mã SKU, từ đồng nghĩa, màu sắc & kích cỡ.
-      </p>
     </div>
 
     <div class="voie-page-actions">
@@ -222,16 +219,15 @@
         </table>
       </div>
 
-      <div *ngIf="totalElements > 0" class="catalog-pagination">
-        <span class="pagination-info">
-          Hiển thị <strong>{{ products.length }}</strong> / <strong>{{ totalElements }}</strong> sản phẩm
-          (Trang {{ currentPage + 1 }} / {{ totalPages }})
-        </span>
-        <div class="pagination-controls" *ngIf="totalPages > 1">
-          <button type="button" class="btn btn-secondary btn-sm" [disabled]="currentPage === 0" (click)="goToPage(currentPage - 1)">Trước</button>
-          <button type="button" class="btn btn-secondary btn-sm" [disabled]="currentPage + 1 >= totalPages" (click)="goToPage(currentPage + 1)">Sau</button>
-        </div>
-      </div>
+      <app-pagination
+        [page]="currentPage"
+        [pageSize]="pageSize"
+        [totalElements]="totalElements"
+        [pageSizeOptions]="pageSizeOptions"
+        itemLabel="sản phẩm"
+        (pageChange)="goToPage($event)"
+        (pageSizeChange)="onProductPageSizeChange($event)">
+      </app-pagination>
     </div>
 
     <!-- TAB 2: CATEGORIES -->
@@ -246,7 +242,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr *ngFor="let cat of categories">
+            <tr *ngFor="let cat of pagedCategories">
               <td class="col-center"><code class="sku-code">{{ cat.category_code }}</code></td>
               <td><strong>{{ cat.category_name }}</strong></td>
               <td class="col-center">
@@ -258,6 +254,16 @@
           </tbody>
         </table>
       </div>
+
+      <app-pagination
+        [page]="clientPagination.categories.page"
+        [pageSize]="clientPagination.categories.pageSize"
+        [totalElements]="categories.length"
+        [pageSizeOptions]="pageSizeOptions"
+        itemLabel="nhóm áo"
+        (pageChange)="onClientPageChange('categories', $event)"
+        (pageSizeChange)="onClientPageSizeChange('categories', $event)">
+      </app-pagination>
     </div>
 
     <!-- TAB 3: COLORS -->
@@ -282,7 +288,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr *ngFor="let color of colors">
+            <tr *ngFor="let color of pagedColors">
               <td class="col-center"><code class="sku-code">{{ color.code }}</code></td>
               <td><strong>{{ color.name }}</strong></td>
               <td class="col-center">
@@ -320,6 +326,16 @@
           </tbody>
         </table>
       </div>
+
+      <app-pagination
+        [page]="clientPagination.colors.page"
+        [pageSize]="clientPagination.colors.pageSize"
+        [totalElements]="colors.length"
+        [pageSizeOptions]="pageSizeOptions"
+        itemLabel="màu sắc"
+        (pageChange)="onClientPageChange('colors', $event)"
+        (pageSizeChange)="onClientPageSizeChange('colors', $event)">
+      </app-pagination>
     </div>
 
     <!-- TAB 4: SIZES -->
@@ -342,7 +358,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr *ngFor="let size of sizes">
+            <tr *ngFor="let size of pagedSizes">
               <td class="col-center"><code class="sku-code">{{ size.code }}</code></td>
               <td class="col-center">
                 <span class="badge" [ngClass]="size.ambiguous ? 'badge-warning' : 'badge-success'">
@@ -362,6 +378,16 @@
           </tbody>
         </table>
       </div>
+
+      <app-pagination
+        [page]="clientPagination.sizes.page"
+        [pageSize]="clientPagination.sizes.pageSize"
+        [totalElements]="sizes.length"
+        [pageSizeOptions]="pageSizeOptions"
+        itemLabel="kích cỡ"
+        (pageChange)="onClientPageChange('sizes', $event)"
+        (pageSizeChange)="onClientPageSizeChange('sizes', $event)">
+      </app-pagination>
     </div>
   </section>
 </div>

@@ -21,7 +21,8 @@ export class AppComponent implements OnInit, OnDestroy {
   private routesWithoutLayout = [
     '/login',
     '/register',
-    '/home'
+    '/home',
+    '/shop'
   ];
 
   constructor(
@@ -65,12 +66,6 @@ export class AppComponent implements OnInit, OnDestroy {
     const path = currentUrl.split('?')[0].split('#')[0];
 
     if (path === '/' || currentUrl.startsWith('/#') || path === '/home') {
-      this.showLayout = false;
-      this.tokenExpiryService.stopMonitoring();
-      return;
-    }
-
-    if (path === '/shop' && !this.authService.isAuthenticated()) {
       this.showLayout = false;
       this.tokenExpiryService.stopMonitoring();
       return;

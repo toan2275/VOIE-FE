@@ -145,22 +145,6 @@
   margin: 8px 12px 0;
 }
 
-.zone-footer-pagination {
-  flex-shrink: 0;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 8px 14px;
-  border-top: 1px solid var(--voie-border-subtle);
-  background: var(--voie-surface-subtle);
-  font-size: 12px;
-  color: var(--voie-text-muted);
-}
-
-.pagination-btns {
-  display: flex;
-  gap: 6px;
-}
 
 .zone-empty-center,
 .empty-zone-state {

@@ -34,7 +34,9 @@ import { FieldStatus } from '../../helper/enums/FieldStatus';
 import { MessageSenderType } from '../../helper/enums/MessageSenderType';
 import { OrderStatus } from '../../helper/enums/OrderStatus';
 import {
+  DEFAULT_CATALOG_PAGE_SIZE,
   UiErrorState,
+  computeTotalPages,
   emptyUiError,
   formatVnd,
   toUiError
@@ -42,6 +44,11 @@ import {
 import { CatalogService } from '../../service/CatalogService/catalog.service';
 import { ConversationInboxService } from '../../service/ConversationService/conversation-inbox.service';
 import { CustomerService } from '../../service/CustomerService/customer.service';
+import {
+  getCustomerTierBadgeClass,
+  getCustomerTierLabel,
+  isVipCustomerTier
+} from '../../helper/customer-tier-utils';
 import { DraftOrderService } from '../../service/DraftOrderService/draft-order.service';
 import { LlmService } from '../../service/LlmService/llm.service';
 import { ApiErrorService } from '../../service/SystemService/api-error.service';
@@ -108,6 +115,9 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
   loadingConversations = false;
   conversationsError: UiErrorState = emptyUiError();
   conversations: ConversationSessionResponse[] = [];
+  totalConversations = 0;
+  conversationsPage = 0;
+  readonly conversationsPageSize = DEFAULT_CATALOG_PAGE_SIZE;
   searchKeyword = '';
   statusFilter: ConversationQueueFilter = 'ACTIVE';
 
@@ -256,12 +266,13 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
     const activeOnly = this.statusFilter === 'ACTIVE';
 
     this.conversationService
-      .getConversations(apiStatus, 0, 40, this.searchKeyword, activeOnly)
+      .getConversations(apiStatus, this.conversationsPage, this.conversationsPageSize, this.searchKeyword, activeOnly)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (res) => {
           this.loadingConversations = false;
           this.conversations = res.data?.content || [];
+          this.totalConversations = res.data?.total_elements ?? this.conversations.length;
           const activeId = this.activeConversation?.id;
           if (this.requestedConversationId) {
             this.openRequestedOrFirstConversation();
@@ -285,10 +296,24 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
 
   onFilterStatusChange(status: ConversationQueueFilter): void {
     this.statusFilter = status;
+    this.conversationsPage = 0;
     this.loadConversations(true);
   }
 
   onSearchSubmit(): void {
+    this.conversationsPage = 0;
+    this.loadConversations(false);
+  }
+
+  get totalConversationsPages(): number {
+    return computeTotalPages(this.totalConversations, this.conversationsPageSize);
+  }
+
+  goToConversationsPage(nextPage: number): void {
+    if (nextPage < 0 || nextPage >= this.totalConversationsPages || nextPage === this.conversationsPage) {
+      return;
+    }
+    this.conversationsPage = nextPage;
     this.loadConversations(false);
   }
 
@@ -302,12 +327,13 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
     const activeOnly = this.statusFilter === 'ACTIVE';
 
     this.conversationService
-      .getConversations(apiStatus, 0, 40, this.searchKeyword, activeOnly)
+      .getConversations(apiStatus, this.conversationsPage, this.conversationsPageSize, this.searchKeyword, activeOnly)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (res) => {
           const freshList = res.data?.content || [];
           this.conversations = freshList;
+          this.totalConversations = res.data?.total_elements ?? freshList.length;
           const activeId = this.activeConversation?.id;
           if (!activeId) {
             return;
@@ -860,13 +886,12 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
     this.crmLookupTimer = setTimeout(() => {
       this.lookingUpCrm = true;
       this.customerService
-        .getCustomers(cleaned, 0, 1)
+        .lookupByPhone(cleaned)
         .pipe(takeUntil(this.destroy$))
         .subscribe({
           next: (res) => {
             this.lookingUpCrm = false;
-            const list = res.data?.content || [];
-            this.matchedCrmCustomer = list.length > 0 ? list[0] : null;
+            this.matchedCrmCustomer = res.data || null;
           },
           error: () => {
             this.lookingUpCrm = false;
@@ -890,6 +915,18 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
       this.draftPhone = this.matchedCrmCustomer.phone;
     }
     this.toastr.info('Đã điền thông tin từ hồ sơ khách quen CRM.');
+  }
+
+  getCrmTierLabel(tier?: string | null): string {
+    return getCustomerTierLabel(tier);
+  }
+
+  getCrmTierBadgeClass(tier?: string | null): string {
+    return getCustomerTierBadgeClass(tier);
+  }
+
+  isVipCrmCustomer(tier?: string | null): boolean {
+    return isVipCustomerTier(tier);
   }
 
   addEmptyOrderLine(): void {
