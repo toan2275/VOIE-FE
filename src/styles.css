@@ -143,6 +143,7 @@ pre,
   background-color: var(--voie-soft-warning-bg, #fffbeb);
 }
 
+>>>>>>>Updated upstream
 .btn-outline-success {
   background-color: var(--voie-surface, #ffffff);
   border-color: var(--voie-soft-success-border, #a7f3d0);
@@ -171,6 +172,7 @@ pre,
   background-color: #047857;
 }
 
+>>>>>>> Stashed changes
 /* ========== UNIFIED FORM CONTROLS ========== */
 .form-label {
   display: block;

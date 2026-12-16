@@ -1,14 +1,32 @@
 <div class="voie-page">
-  <section class="voie-page-header">
-    <div>
-      <h2 class="voie-page-title">Xin chào, {{ username }}</h2>
-      <p class="voie-page-subtitle">
-        Tổng quan tài khoản và danh sách phân hệ trong hệ thống VOIE.
-      </p>
+  <!-- Cảnh báo nếu Backend Offline -->
+  <div *ngIf="!healthLoading && healthError" class="voie-alert voie-alert--warning" role="status" style="margin-bottom: 14px;">
+    <div class="voie-alert__content">
+      <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+      <span>Không kết nối được VOIE-BE (<code class="mono-code">/api/v1/health</code>). Đang hiển thị dữ liệu mô phỏng.</span>
+    </div>
+    <button type="button" class="btn btn-outline btn-sm" (click)="loadHealth()">Thử lại</button>
+  </div>
+
+  <!-- Header Banner giống ảnh mẫu -->
+  <section class="pancake-banner">
+    <div class="pancake-banner__left">
+      <div class="pancake-banner__icon">
+        <i class="fa-solid fa-cart-shopping"></i>
+      </div>
+      <div>
+        <h2 class="pancake-banner__title">Kênh bán hàng – Chốt đơn Pancake</h2>
+        <p class="pancake-banner__subtitle">
+          Quản lý bài đăng, bình luận và xử lý đơn hàng từ Pancake
+        </p>
+      </div>
     </div>
 
     <div class="voie-page-actions">
-      <span class="badge badge-indigo">{{ roles.join(', ') || 'USER' }}</span>
+      <span class="status-pill-online" *ngIf="!healthError">
+        <i class="fa-solid fa-circle"></i> BE Online ({{ healthData?.products_count ?? 0 }} SP)
+      </span>
+      <span class="badge badge-indigo">{{ roles.join(', ') || 'ADMIN' }}</span>
       <button type="button" class="btn btn-outline-danger btn-sm" (click)="onLogout()">
         <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
         <span>Đăng xuất</span>
@@ -16,86 +34,252 @@
     </div>
   </section>
 
-  <div *ngIf="!healthLoading && healthError" class="voie-alert voie-alert--warning" role="status">
-    <div class="voie-alert__content">
-      <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
-      <span>Không kết nối được VOIE-BE (<code class="mono-code">/api/v1/health</code>).</span>
-    </div>
-    <button type="button" class="btn btn-outline btn-sm" (click)="loadHealth()">Thử lại</button>
-  </div>
-
-  <!-- Compact real-data metrics -->
-  <section class="voie-stats-grid" *ngIf="healthLoading" aria-label="Đang tải dữ liệu">
-    <div class="voie-stat-card" *ngFor="let i of [1, 2, 3, 4]">
-      <div style="width: 100%;">
-        <div class="voie-skeleton" style="width: 45%; height: 11px; margin-bottom: 10px;"></div>
-        <div class="voie-skeleton" style="width: 65%; height: 22px;"></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="voie-stats-grid" *ngIf="!healthLoading">
-    <div class="voie-stat-card">
-      <div>
-        <div class="voie-stat-label">Backend</div>
-        <div class="voie-stat-value">{{ healthError ? 'Offline' : 'Online' }}</div>
-        <div class="voie-stat-meta">{{ healthData?.default_method || 'M3_hybrid_ner_norm' }}</div>
-      </div>
-    </div>
-
-    <div class="voie-stat-card">
-      <div>
-        <div class="voie-stat-label">Sản phẩm</div>
-        <div class="voie-stat-value">{{ healthData?.products_count ?? 0 }}</div>
-        <div class="voie-stat-meta">{{ healthData?.categories_count ?? 0 }} nhóm áo</div>
-      </div>
+  <!-- Thanh Tab + Bộ lọc 7 ngày qua -->
+  <div class="pancake-toolbar">
+    <div class="pancake-tabs">
+      <button
+        type="button"
+        class="pancake-tab"
+        [class.active]="activeTab === 'posts'"
+        (click)="activeTab = 'posts'"
+      >
+        <i class="fa-solid fa-bullhorn"></i> Bài đăng bán hàng
+      </button>
+      <button
+        type="button"
+        class="pancake-tab"
+        [class.active]="activeTab === 'comments'"
+        (click)="activeTab = 'comments'"
+      >
+        <i class="fa-regular fa-comment-dots"></i> Bình luận khách hàng
+      </button>
+      <button
+        type="button"
+        class="pancake-tab"
+        [class.active]="activeTab === 'pancake'"
+        (click)="activeTab = 'pancake'"
+      >
+        <i class="fa-solid fa-circle-check"></i> Chốt đơn Pancake
+      </button>
     </div>
 
-    <div class="voie-stat-card">
-      <div>
-        <div class="voie-stat-label">LLM Assistant</div>
-        <div class="voie-stat-value dashboard-compact-value">{{ llmSummaryText }}</div>
-        <div class="voie-stat-meta">{{ healthData?.llm?.offline_fallback_available ? 'Fallback sẵn sàng' : 'Chưa cấu hình' }}</div>
-      </div>
-    </div>
-
-    <div class="voie-stat-card">
-      <div>
-        <div class="voie-stat-label">Quyền RBAC</div>
-        <div class="voie-stat-value">{{ permissions.length }}</div>
-        <div class="voie-stat-meta">{{ roles.join(', ') || 'USER' }}</div>
-      </div>
-    </div>
-  </section>
-
-  <div *ngIf="visibleNavSections.length === 0" class="voie-card">
-    <div class="voie-empty-state">
-      <p>Tài khoản chưa có quyền truy cập phân hệ nào.</p>
+    <div class="pancake-date-filter">
+      <i class="fa-regular fa-calendar"></i>
+      <span>{{ selectedRange }}</span>
+      <i class="fa-solid fa-chevron-down" style="font-size: 10px;"></i>
     </div>
   </div>
 
-  <div class="dashboard-sections" *ngIf="visibleNavSections.length > 0">
-    <section class="voie-card" *ngFor="let section of visibleNavSections">
-      <header class="voie-card-header">
-        <h3 class="voie-card-title">{{ section.title }}</h3>
-      </header>
-
-      <div class="voie-card-body">
-        <div class="module-links-grid">
-          <a
-            *ngFor="let item of section.items"
-            [routerLink]="item.route"
-            class="module-link-card">
-            <span class="module-link-icon" aria-hidden="true">
-              <i [class]="item.iconClass"></i>
-            </span>
-            <div class="module-link-info">
-              <strong>{{ item.label }}</strong>
-              <small class="mono-code">{{ item.route }}</small>
-            </div>
-          </a>
+  <!-- 4 Thẻ KPI -->
+  <section class="pancake-kpi-grid">
+    <div class="pancake-kpi-card" *ngFor="let item of kpis">
+      <div class="pancake-kpi-icon" [style.background]="item.iconBg" [style.color]="item.iconColor">
+        <i [class]="item.iconClass"></i>
+      </div>
+      <div class="pancake-kpi-info">
+        <div class="pancake-kpi-label">{{ item.title }}</div>
+        <div class="pancake-kpi-value">{{ item.value }}</div>
+        <div class="pancake-kpi-trend">
+          <i class="fa-solid fa-arrow-up"></i> {{ item.trend }}
         </div>
       </div>
-    </section>
-  </div>
+    </div>
+  </section>
+
+  <!-- Hàng giữa: Biểu đồ thống kê + Top sản phẩm bán chạy -->
+  <section class="pancake-middle-grid">
+    <!-- Biểu đồ cột & đường -->
+    <div class="voie-card pancake-card">
+      <div class="pancake-card-header">
+        <div>
+          <h3 class="voie-card-title">
+            <i class="fa-solid fa-chart-column" style="color: #10b981; margin-right: 6px;"></i>
+            Thống kê đơn hàng
+          </h3>
+          <div class="pancake-legend">
+            <span><i class="dot dot-green"></i> Đơn hàng</span>
+            <span><i class="dot dot-blue"></i> Doanh thu (triệu VNĐ)</span>
+          </div>
+        </div>
+        <div class="pancake-tooltip-box">
+          <div class="tt-date">09/12</div>
+          <div>Đơn hàng: <strong>342</strong></div>
+          <div>Doanh thu: <strong>48.7M</strong></div>
+        </div>
+      </div>
+
+      <div class="pancake-chart-wrap">
+        <svg viewBox="0 0 620 225" class="pancake-svg-chart">
+          <g class="grid-lines">
+            <text x="28" y="34" class="axis-text">300</text>
+            <line x1="42" y1="30" x2="600" y2="30" />
+            <text x="28" y="87" class="axis-text">200</text>
+            <line x1="42" y1="83" x2="600" y2="83" />
+            <text x="28" y="140" class="axis-text">100</text>
+            <line x1="42" y1="136" x2="600" y2="136" />
+            <text x="28" y="194" class="axis-text">0</text>
+            <line x1="42" y1="190" x2="600" y2="190" />
+          </g>
+
+          <!-- Cột đơn hàng -->
+          <g *ngFor="let d of chartData; let i = index">
+            <rect
+              [attr.x]="47 + i * 80"
+              [attr.y]="190 - getBarHeight(d.orders)"
+              width="36"
+              [attr.height]="getBarHeight(d.orders)"
+              rx="4"
+              class="chart-bar"
+            />
+            <text [attr.x]="65 + i * 80" y="212" text-anchor="middle" class="axis-text">
+              {{ d.date }}
+            </text>
+          </g>
+
+          <!-- Đường doanh thu -->
+          <polyline [attr.points]="getLinePoints()" fill="none" stroke="#0ea5e9" stroke-width="2.5" />
+
+          <!-- Điểm tròn trên đường -->
+          <g *ngFor="let d of chartData; let i = index">
+            <circle
+              [attr.cx]="getPointCoords(i, d.revenue).x"
+              [attr.cy]="getPointCoords(i, d.revenue).y"
+              r="4"
+              fill="#ffffff"
+              stroke="#0ea5e9"
+              stroke-width="2.5"
+            />
+          </g>
+        </svg>
+      </div>
+    </div>
+
+    <!-- Top sản phẩm bán chạy -->
+    <div class="voie-card pancake-card">
+      <div class="pancake-card-header">
+        <h3 class="voie-card-title">
+          <i class="fa-solid fa-bag-shopping" style="color: #0284c7; margin-right: 6px;"></i>
+          Top sản phẩm bán chạy
+        </h3>
+        <a routerLink="/catalog" class="pancake-link">Xem tất cả →</a>
+      </div>
+
+      <div class="top-product-list">
+        <div class="top-product-item" *ngFor="let p of topProducts">
+          <div class="rank-num" [class.rank-top]="p.rank === 1">{{ p.rank }}</div>
+          <div class="product-thumb" [style.background]="p.color">
+            <i class="fa-solid fa-shirt"></i>
+          </div>
+          <div class="product-info">
+            <div class="product-title">{{ p.name }}</div>
+            <div class="product-sub">Đã bán: {{ p.sold }}</div>
+          </div>
+          <span class="product-percent">{{ p.percent }}</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Hàng dưới: Danh sách bình luận nổi bật + Đơn hàng gần đây -->
+  <section class="pancake-bottom-grid">
+    <!-- Bảng bình luận -->
+    <div class="voie-card pancake-card">
+      <div class="pancake-card-header">
+        <h3 class="voie-card-title">
+          <i class="fa-solid fa-comments" style="color: #10b981; margin-right: 6px;"></i>
+          Danh sách bình luận nổi bật
+        </h3>
+        <a routerLink="/sale-posts" class="pancake-link">Xem tất cả →</a>
+      </div>
+
+      <div class="table-responsive">
+        <table class="pancake-table">
+          <thead>
+          <tr>
+            <th>Khách hàng</th>
+            <th>Nội dung bình luận</th>
+            <th>Trạng thái</th>
+            <th>Thao tác</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr *ngFor="let c of recentComments">
+            <td>
+              <div class="user-cell">
+                <span class="user-avatar" [style.background]="c.avatarBg">{{ c.initial }}</span>
+                <strong>{{ c.customer }}</strong>
+              </div>
+            </td>
+            <td>{{ c.content }}</td>
+            <td>
+                <span class="pill-badge" [ngClass]="c.status === 'Đã xử lý' ? 'pill-green' : 'pill-amber'">
+                  {{ c.status }}
+                </span>
+            </td>
+            <td>
+              <button type="button" class="btn-mini">Xem <i class="fa-solid fa-chevron-down"></i></button>
+            </td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Bảng đơn hàng gần đây -->
+    <div class="voie-card pancake-card">
+      <div class="pancake-card-header">
+        <h3 class="voie-card-title">
+          <i class="fa-solid fa-circle-dot" style="color: #10b981; margin-right: 6px;"></i>
+          Đơn hàng gần đây <span style="font-weight: 400; color: #64748b;">(từ Pancake)</span>
+        </h3>
+        <a routerLink="/draft-orders" class="pancake-link">Xem tất cả →</a>
+      </div>
+
+      <div class="table-responsive">
+        <table class="pancake-table">
+          <thead>
+          <tr>
+            <th>Mã đơn</th>
+            <th>Khách hàng</th>
+            <th>Sản phẩm</th>
+            <th>Tổng tiền</th>
+            <th>Trạng thái</th>
+            <th>Thao tác</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr *ngFor="let o of recentOrders">
+            <td class="code-cell">{{ o.code }}</td>
+            <td><strong>{{ o.customer }}</strong></td>
+            <td>{{ o.product }}</td>
+            <td class="price-cell">{{ o.total }}</td>
+            <td>
+                <span
+                  class="pill-badge"
+                  [ngClass]="{
+                    'pill-amber': o.status === 'Chờ duyệt',
+                    'pill-green': o.status === 'Đã giao' || o.status === 'Hoàn thành',
+                    'pill-blue': o.status === 'Đang giao'
+                  }"
+                >
+                  {{ o.status }}
+                </span>
+            </td>
+            <td>
+              <button
+                type="button"
+                class="btn-mini"
+                [class.btn-mini-approve]="o.status === 'Chờ duyệt'"
+                (click)="approveOrder(o)"
+              >
+                {{ o.status === 'Chờ duyệt' ? 'Duyệt' : 'Xem' }}
+                <i class="fa-solid fa-chevron-down"></i>
+              </button>
+            </td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
 </div>
