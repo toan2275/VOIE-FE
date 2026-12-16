@@ -12,13 +12,23 @@ import {
   PostCommentResponse,
   SalePostResponse
 } from '../../dto/response/Post/SalePostResponse';
-import { UiErrorState, emptyUiError, formatVnd, toUiError } from '../../helper/catalog-utils';
+import {
+  DEFAULT_CATALOG_PAGE_SIZE,
+  UiErrorState,
+  collectUniqueColorImages,
+  computeNextPostCode,
+  emptyUiError,
+  formatVnd,
+  resolvePostImages,
+  toUiError
+} from '../../helper/catalog-utils';
 import { CommentIntent } from '../../helper/enums/CommentIntent';
 import { CommentReplyStatus } from '../../helper/enums/CommentReplyStatus';
 import { PostPlatform } from '../../helper/enums/PostPlatform';
 import { PostStatus } from '../../helper/enums/PostStatus';
 import { AuthService } from '../../service/AuthService/auth-service.service';
 import { CatalogService } from '../../service/CatalogService/catalog.service';
+import { CatalogVariantService } from '../../service/CatalogVariantService/catalog-variant.service';
 import { ConversationInboxService } from '../../service/ConversationService/conversation-inbox.service';
 import { SalePostService } from '../../service/SalePostService/sale-post.service';
 import { ApiErrorService } from '../../service/SystemService/api-error.service';
@@ -33,6 +43,7 @@ export type PostQueueFilter = 'ALL' | 'PENDING' | 'HAS_ORDERS' | 'PROCESSED';
 })
 export class SalePostsComponent implements OnInit, OnDestroy {
   readonly formatCurrency = formatVnd;
+  readonly getPostImages = resolvePostImages;
   readonly platforms: PostPlatform[] = ['INTERNAL', 'FACEBOOK', 'MULTI_CHANNEL'];
   readonly statuses: PostStatus[] = ['PUBLISHED', 'DRAFT', 'ARCHIVED'];
   readonly intents: CommentIntent[] = ['ORDER_INTENT', 'PRODUCT_INQUIRY', 'OUT_OF_CATALOG', 'GENERAL_CHAT'];
@@ -57,7 +68,7 @@ export class SalePostsComponent implements OnInit, OnDestroy {
   posts: SalePostResponse[] = [];
   totalPosts = 0;
   postsPage = 0;
-  readonly postsPageSize = 12;
+  readonly postsPageSize = DEFAULT_CATALOG_PAGE_SIZE;
 
   queueFilter: PostQueueFilter = 'ALL';
   filterStatus: PostStatus | '' = '';
@@ -89,6 +100,7 @@ export class SalePostsComponent implements OnInit, OnDestroy {
   postModalOpen = false;
   editingPost: SalePostResponse | null = null;
   savingPost = false;
+  postModalPreviewImages: string[] = [];
   postFormError: UiErrorState = emptyUiError();
   postForm: FormGroup;
 
@@ -107,11 +119,12 @@ export class SalePostsComponent implements OnInit, OnDestroy {
     private salePostService: SalePostService,
     private conversationService: ConversationInboxService,
     private catalogService: CatalogService,
+    private catalogVariantService: CatalogVariantService,
     private apiError: ApiErrorService,
     private toastr: ToastrService
   ) {
     this.postForm = this.fb.group({
-      post_code: ['', [Validators.maxLength(32)]],
+      post_code: [{ value: '', disabled: true }, [Validators.maxLength(32)]],
       external_post_id: ['', [Validators.maxLength(100)]],
       platform: ['INTERNAL', [Validators.required]],
       product_sku: [''],
@@ -444,12 +457,18 @@ export class SalePostsComponent implements OnInit, OnDestroy {
     this.loadComments();
   }
 
+  get isFacebookPlatform(): boolean {
+    return this.postForm.get('platform')?.value !== 'INTERNAL';
+  }
+
   openCreatePostModal(): void {
     this.editingPost = null;
+    this.postModalPreviewImages = [];
     this.postFormError = emptyUiError();
-    this.postForm.get('post_code')?.enable();
+    this.postForm.get('post_code')?.disable();
+    const initialPostCode = computeNextPostCode('', this.posts.map((p) => p.post_code));
     this.postForm.reset({
-      post_code: '',
+      post_code: initialPostCode,
       external_post_id: '',
       platform: 'INTERNAL',
       product_sku: '',
@@ -464,9 +483,56 @@ export class SalePostsComponent implements OnInit, OnDestroy {
     this.postModalOpen = true;
   }
 
+  onPostPlatformChange(platform: PostPlatform): void {
+    if (platform === 'INTERNAL') {
+      this.postForm.patchValue({ external_post_id: '', publish_to_facebook: false }, { emitEvent: false });
+    }
+  }
+
+  onPostSkuChange(sku: string): void {
+    const cleanSku = (sku || '').trim();
+    if (!this.editingPost) {
+      const nextCode = computeNextPostCode(cleanSku, this.posts.map((p) => p.post_code));
+      this.postForm.get('post_code')?.setValue(nextCode, { emitEvent: false });
+    }
+    if (!cleanSku) {
+      this.postModalPreviewImages = [];
+      return;
+    }
+    this.syncFromCatalogVariants(cleanSku);
+  }
+
+  private syncFromCatalogVariants(sku: string): void {
+    this.catalogVariantService
+      .getVariantsBySku(sku)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (res) => {
+          if (this.postForm.get('product_sku')?.value !== sku) {
+            return;
+          }
+          const variants = res.data ?? [];
+          this.postModalPreviewImages = collectUniqueColorImages(variants);
+
+          const activePriced = variants.filter((v) => v.active && (v.price_vnd ?? 0) > 0);
+          const candidates = activePriced.length > 0
+            ? activePriced
+            : variants.filter((v) => (v.price_vnd ?? 0) > 0);
+          if (candidates.length > 0) {
+            const minPrice = Math.min(...candidates.map((v) => v.price_vnd));
+            this.postForm.get('price_vnd')?.setValue(minPrice, { emitEvent: false });
+          }
+        },
+        error: () => {
+          this.postModalPreviewImages = [];
+        }
+      });
+  }
+
   openEditPostModal(post: SalePostResponse, event?: Event): void {
     event?.stopPropagation();
     this.editingPost = post;
+    this.postModalPreviewImages = resolvePostImages(post);
     this.postFormError = emptyUiError();
     this.postForm.get('post_code')?.disable();
     this.postForm.reset({
@@ -488,6 +554,7 @@ export class SalePostsComponent implements OnInit, OnDestroy {
   closePostModal(): void {
     this.postModalOpen = false;
     this.editingPost = null;
+    this.postModalPreviewImages = [];
   }
 
   submitPostModal(): void {

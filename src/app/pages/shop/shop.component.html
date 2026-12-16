@@ -1,12 +1,11 @@
-<div class="shop-shell" [class.shop-shell--embedded]="isStaffSignedIn">
-  <!-- Storefront Top Bar (shown only when browsing /shop outside the portal shell) -->
-  <header class="shop-header" *ngIf="!isStaffSignedIn">
+<div class="shop-shell">
+  <!-- Standalone Storefront Top Bar -->
+  <header class="shop-header">
     <div class="shop-header-inner">
       <a class="shop-brand" routerLink="/shop">
         <div class="brand-badge" aria-hidden="true">V</div>
         <div>
           <div class="brand-name">VOIE Store</div>
-          <div class="brand-sub">Bài đăng bán áo &amp; Tư vấn đặt hàng trực tiếp</div>
         </div>
       </a>
 
@@ -26,28 +25,7 @@
     </div>
   </header>
 
-  <main class="shop-main" [class.shop-main--embedded]="isStaffSignedIn">
-    <section class="voie-page-header shop-embedded-banner" *ngIf="isStaffSignedIn">
-      <div class="voie-page-header__left">
-        <div class="shop-banner-icon">
-          <i class="fa-solid fa-store" aria-hidden="true"></i>
-        </div>
-        <div>
-          <h2 class="voie-page-title">Cửa hàng VOIE Store</h2>
-          <p class="voie-page-subtitle">
-            Xem bài viết mở bán, tiếp nhận bình luận và nhắn tin trực tiếp với khách hàng.
-          </p>
-        </div>
-      </div>
-
-      <div class="voie-page-actions">
-        <a routerLink="/sale-posts" class="btn btn-outline btn-sm">
-          <i class="fa-solid fa-bullhorn" aria-hidden="true"></i>
-          <span>Về Bài đăng &amp; Bình luận</span>
-        </a>
-      </div>
-    </section>
-
+  <main class="shop-main">
     <app-error-banner
       [title]="postsError.title"
       [message]="postsError.message"
@@ -150,6 +128,15 @@
 
             <h2 class="post-detail-title">{{ selectedPost.title }}</h2>
             <p class="post-detail-content">{{ selectedPost.content }}</p>
+
+            <div class="post-gallery" *ngIf="getPostImages(selectedPost).length > 0">
+              <img
+                *ngFor="let imgUrl of getPostImages(selectedPost)"
+                [src]="imgUrl"
+                [alt]="selectedPost.title"
+                class="post-cover-image"
+                loading="lazy" />
+            </div>
           </div>
 
           <!-- Customer Comment Form -->

@@ -11,13 +11,19 @@ import {
   SizeResponse
 } from '../../dto/response/Catalog/CatalogResponse';
 import {
+  CATALOG_PAGE_SIZE_OPTIONS,
+  DEFAULT_CATALOG_PAGE_SIZE,
+  PageState,
   UiErrorState,
+  clampPage,
   collectCategorySuggestedAliases,
   computeNextProductSku,
+  createPageState,
   deduplicateAliases,
   emptyUiError,
   hasAlias,
   normalizeLookup,
+  paginateItems,
   parseAliasTokens,
   toUiError
 } from '../../helper/catalog-utils';
@@ -27,7 +33,10 @@ import { ApiErrorService } from '../../service/SystemService/api-error.service';
 import { ToastrService } from '../../service/SystemService/toastr.service';
 
 type CatalogTab = 'products' | 'categories' | 'colors' | 'sizes';
+type ClientCatalogTab = 'categories' | 'colors' | 'sizes';
 type ConfirmModalTarget = 'product-pause' | 'product-activate' | 'color';
+
+const CLIENT_CATALOG_TABS: ClientCatalogTab[] = ['categories', 'colors', 'sizes'];
 
 @Component({
   selector: 'app-catalog',
@@ -52,10 +61,17 @@ export class CatalogComponent implements OnInit, OnDestroy {
   selectedStatus: '' | 'true' | 'false' = '';
   searchKeyword = '';
   canUpdateCatalog = false;
+  readonly pageSizeOptions = CATALOG_PAGE_SIZE_OPTIONS;
   currentPage = 0;
-  readonly pageSize = 20;
+  pageSize = DEFAULT_CATALOG_PAGE_SIZE;
   totalElements = 0;
   totalPages = 1;
+
+  clientPagination: Record<ClientCatalogTab, PageState> = {
+    categories: createPageState(),
+    colors: createPageState(),
+    sizes: createPageState()
+  };
 
   // Product modal
   productModalOpen = false;
@@ -147,6 +163,21 @@ export class CatalogComponent implements OnInit, OnDestroy {
     return this.sizes.filter((s) => s.ambiguous).length;
   }
 
+  get pagedCategories(): CategoryResponse[] {
+    const state = this.clientPagination.categories;
+    return paginateItems(this.categories, state.page, state.pageSize);
+  }
+
+  get pagedColors(): ColorResponse[] {
+    const state = this.clientPagination.colors;
+    return paginateItems(this.colors, state.page, state.pageSize);
+  }
+
+  get pagedSizes(): SizeResponse[] {
+    const state = this.clientPagination.sizes;
+    return paginateItems(this.sizes, state.page, state.pageSize);
+  }
+
   get confirmModalTitle(): string {
     if (this.confirmTargetType === 'product-pause') {
       return 'Xác nhận ngừng kinh doanh sản phẩm';
@@ -196,6 +227,23 @@ export class CatalogComponent implements OnInit, OnDestroy {
     }
     this.currentPage = page;
     this.loadProducts();
+  }
+
+  onProductPageSizeChange(size: number): void {
+    this.pageSize = size;
+    this.currentPage = 0;
+    this.loadProducts();
+  }
+
+  onClientPageChange(tab: ClientCatalogTab, page: number): void {
+    const state = this.clientPagination[tab];
+    state.page = clampPage(page, this.getClientListLength(tab), state.pageSize);
+  }
+
+  onClientPageSizeChange(tab: ClientCatalogTab, size: number): void {
+    const state = this.clientPagination[tab];
+    state.pageSize = size;
+    state.page = 0;
   }
 
   openVariants(sku: string): void {
@@ -555,6 +603,19 @@ export class CatalogComponent implements OnInit, OnDestroy {
     this.allProductsCount = this.overviewProducts.length;
     this.colors = overview.colors ?? [];
     this.sizes = overview.sizes ?? [];
+    CLIENT_CATALOG_TABS.forEach((tab) => {
+      const state = this.clientPagination[tab];
+      state.page = clampPage(state.page, this.getClientListLength(tab), state.pageSize);
+    });
+  }
+
+  private getClientListLength(tab: ClientCatalogTab): number {
+    const lists: Record<ClientCatalogTab, readonly unknown[]> = {
+      categories: this.categories,
+      colors: this.colors,
+      sizes: this.sizes
+    };
+    return lists[tab].length;
   }
 
   private getAllKnownProducts(): ProductResponse[] {

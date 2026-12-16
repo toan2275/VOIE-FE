@@ -21,6 +21,11 @@ export class CustomerService {
     return this.http.get<ApiResponse<PageResponse<CustomerResponse>>>(this.apiUrl, { params });
   }
 
+  lookupByPhone(phone: string): Observable<ApiResponse<CustomerResponse | null>> {
+    const params = new HttpParams().set('phone', phone);
+    return this.http.get<ApiResponse<CustomerResponse | null>>(`${this.apiUrl}/lookup`, { params });
+  }
+
   upsertCustomer(request: UpsertCustomerRequest): Observable<ApiResponse<CustomerResponse>> {
     return this.http.post<ApiResponse<CustomerResponse>>(this.apiUrl, request);
   }

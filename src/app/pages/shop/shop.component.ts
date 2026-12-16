@@ -7,7 +7,7 @@ import {
   SalePostResponse,
   ShopInboxSessionResponse
 } from '../../dto/response/Post/SalePostResponse';
-import { UiErrorState, emptyUiError, formatVnd, toUiError } from '../../helper/catalog-utils';
+import { UiErrorState, emptyUiError, formatVnd, resolvePostImages, toUiError } from '../../helper/catalog-utils';
 import { AuthService } from '../../service/AuthService/auth-service.service';
 import { ConversationInboxService } from '../../service/ConversationService/conversation-inbox.service';
 import { SalePostService } from '../../service/SalePostService/sale-post.service';
@@ -21,6 +21,7 @@ import { ToastrService } from '../../service/SystemService/toastr.service';
 })
 export class ShopComponent implements OnInit, OnDestroy {
   readonly formatCurrency = formatVnd;
+  readonly getPostImages = resolvePostImages;
 
   isStaffSignedIn = false;
 

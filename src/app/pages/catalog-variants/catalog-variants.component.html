@@ -6,9 +6,6 @@
         <i class="fa-solid fa-boxes-stacked variants-title-icon" aria-hidden="true"></i>
         Phân loại, Giá bán & Tồn kho
       </h2>
-      <p class="voie-page-subtitle">
-        Khai báo tổ hợp SKU × Màu chuẩn × Size chuẩn để kiểm tra tồn kho và tính giá tự động khi chốt đơn.
-      </p>
     </div>
 
     <div class="voie-page-actions">
@@ -144,6 +141,7 @@
           <table class="voie-table">
             <thead>
               <tr>
+                <th class="col-center">Ảnh</th>
                 <th>Mã phân loại (SKU)</th>
                 <th>Màu sắc</th>
                 <th class="col-center">Kích cỡ</th>
@@ -154,7 +152,20 @@
               </tr>
             </thead>
             <tbody>
-              <tr *ngFor="let variant of variants" [class.row-inactive]="!variant.active">
+              <tr *ngFor="let variant of pagedVariants" [class.row-inactive]="!variant.active">
+                <td class="col-center">
+                  <img
+                    *ngIf="variant.image_url; else noVariantImage"
+                    [src]="variant.image_url"
+                    [alt]="variant.variant_sku"
+                    class="product-thumb"
+                    loading="lazy" />
+                  <ng-template #noVariantImage>
+                    <span class="product-thumb-placeholder" title="Chưa có ảnh sản phẩm">
+                      <i class="fa-solid fa-shirt" aria-hidden="true"></i>
+                    </span>
+                  </ng-template>
+                </td>
                 <td><code class="variant-sku">{{ variant.variant_sku }}</code></td>
                 <td>{{ getColorDisplay(variant.color_code) }}</td>
                 <td class="col-center"><span class="badge badge-indigo">{{ variant.size_code }}</span></td>
@@ -196,6 +207,17 @@
             </tbody>
           </table>
         </div>
+
+        <app-pagination
+          *ngIf="!loadingVariants"
+          [page]="variantPagination.page"
+          [pageSize]="variantPagination.pageSize"
+          [totalElements]="variants.length"
+          [pageSizeOptions]="pageSizeOptions"
+          itemLabel="phân loại"
+          (pageChange)="onVariantPageChange($event)"
+          (pageSizeChange)="onVariantPageSizeChange($event)">
+        </app-pagination>
       </section>
     </div>
   </div>
@@ -288,6 +310,13 @@
     <div class="form-group">
       <label class="form-label" for="var-image">Link ảnh sản phẩm (không bắt buộc)</label>
       <input id="var-image" type="text" class="form-control" formControlName="image_url" placeholder="https://..." />
+      <div class="product-image-preview" *ngIf="variantForm.get('image_url')?.value?.trim() as previewUrl">
+        <img [src]="previewUrl" alt="Xem trước ảnh áo" />
+        <div class="product-image-preview__meta">
+          <strong>Xem trước ảnh sản phẩm</strong>
+          <div>Ảnh này sẽ tự động hiển thị trên bảng Phân loại và bài đăng bán áo của SKU này.</div>
+        </div>
+      </div>
     </div>
 
     <div class="form-group">
