@@ -1,4 +1,5 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { Subject, takeUntil } from 'rxjs';
 import {
   CreateDraftOrderRequest,
@@ -22,6 +23,10 @@ import {
   formatVnd,
   toUiError
 } from '../../helper/catalog-utils';
+import {
+  HighlightedTextSegment,
+  buildHighlightedSegments
+} from '../../helper/evidence-highlight-utils';
 import { AuthService } from '../../service/AuthService/auth-service.service';
 import { CatalogService } from '../../service/CatalogService/catalog.service';
 import { ConversationInboxService } from '../../service/ConversationService/conversation-inbox.service';
@@ -88,6 +93,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
   private readonly destroy$ = new Subject<void>();
 
   constructor(
+    private route: ActivatedRoute,
     private draftOrderService: DraftOrderService,
     private catalogService: CatalogService,
     private authService: AuthService,
@@ -105,6 +111,15 @@ export class OrdersComponent implements OnInit, OnDestroy {
       });
     this.loadOrders();
     this.loadCatalogOptions();
+
+    this.route.queryParamMap
+      .pipe(takeUntil(this.destroy$))
+      .subscribe((params) => {
+        const orderId = params.get('orderId');
+        if (orderId) {
+          this.openOrderById(orderId);
+        }
+      });
   }
 
   ngOnDestroy(): void {
@@ -155,6 +170,27 @@ export class OrdersComponent implements OnInit, OnDestroy {
     this.selectedOrder = order;
     this.editMode = false;
     this.editError = emptyUiError();
+  }
+
+  private openOrderById(orderId: string): void {
+    const existing = this.orders.find((o) => o.id === orderId);
+    if (existing) {
+      this.viewDetail(existing);
+      return;
+    }
+    this.draftOrderService
+      .getOrderById(orderId)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (res) => {
+          if (res.data) {
+            this.viewDetail(res.data);
+          }
+        },
+        error: () => {
+          this.toastr.warning('Không tìm thấy chi tiết đơn hàng được chọn.');
+        }
+      });
   }
 
   closeDetail(): void {
@@ -248,6 +284,17 @@ export class OrdersComponent implements OnInit, OnDestroy {
       return null;
     }
     return item.quantity * item.unit_price_vnd;
+  }
+
+  getOrderRawHighlightedSegments(order: DraftOrderResponse): HighlightedTextSegment[] {
+    const spans = (order.evidence_spans || []).map((s) => ({
+      start: s.start_offset,
+      end: s.end_offset,
+      label: s.label,
+      text: s.span_text,
+      confidence: s.confidence
+    }));
+    return buildHighlightedSegments(order.raw_message, spans);
   }
 
   saveOrderEdit(): void {

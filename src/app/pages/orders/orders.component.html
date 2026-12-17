@@ -277,8 +277,23 @@
           <h4 class="order-section-title">
             <i class="fa-regular fa-comment-dots" aria-hidden="true"></i>
             Nội dung hội thoại gốc
+            <span *ngIf="selectedOrder.evidence_spans?.length" class="badge badge-indigo">
+              {{ selectedOrder.evidence_spans.length }} bằng chứng
+            </span>
           </h4>
-          <pre class="raw-msg-box">{{ selectedOrder.raw_message }}</pre>
+          <div class="raw-msg-box">
+            <ng-container *ngFor="let seg of getOrderRawHighlightedSegments(selectedOrder)">
+              <span
+                *ngIf="seg.isSpan; else plainOrderSegTpl"
+                class="voie-hl-span"
+                [ngClass]="seg.colorClass"
+                [title]="seg.tooltip">
+                <span>{{ seg.text }}</span>
+                <span class="voie-hl-tag">{{ seg.labelVi }}</span>
+              </span>
+              <ng-template #plainOrderSegTpl>{{ seg.text }}</ng-template>
+            </ng-container>
+          </div>
         </section>
 
         <div class="modal-footer order-detail-footer">

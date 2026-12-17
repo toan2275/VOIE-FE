@@ -49,6 +49,10 @@ import {
   getCustomerTierLabel,
   isVipCustomerTier
 } from '../../helper/customer-tier-utils';
+import {
+  HighlightedTextSegment,
+  buildHighlightedSegments
+} from '../../helper/evidence-highlight-utils';
 import { DraftOrderService } from '../../service/DraftOrderService/draft-order.service';
 import { LlmService } from '../../service/LlmService/llm.service';
 import { ApiErrorService } from '../../service/SystemService/api-error.service';
@@ -98,7 +102,8 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
 
   // 3-Column Layout & Clean SaaS UI state
   rightPanelTab: 'order' | 'insights' = 'order';
-  showTurnHighlights = false;
+  showTurnHighlights = true;
+  confirmReplyLoading = false;
   readonly requiredOrderKeys: Array<{ key: string; label: string }> = [
     { key: 'ITEM', label: 'Sản phẩm' },
     { key: 'ATTR_COLOR', label: 'Màu sắc' },
@@ -186,11 +191,15 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
     const prefs = this.preferencesService.getPreferences();
     this.selectedLlmProvider = prefs.llmProvider || 'auto';
     this.requestedConversationId = this.route.snapshot.queryParamMap.get('conversationId');
+    if (this.requestedConversationId) {
+      this.statusFilter = 'ALL';
+    }
     this.loadInitialWorkspace();
 
     this.route.queryParamMap.pipe(takeUntil(this.destroy$)).subscribe((params) => {
       const targetId = params.get('conversationId');
-      if (targetId && targetId !== this.activeConversation?.id) {
+      if (targetId && targetId !== this.activeConversation?.id && targetId !== this.requestedConversationId) {
+        this.statusFilter = 'ALL';
         this.requestedConversationId = targetId;
         this.openRequestedOrFirstConversation();
       }
@@ -281,7 +290,7 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
             if (summary && this.activeConversation) {
               this.activeConversation = { ...this.activeConversation, ...summary, messages: this.activeConversation.messages };
             }
-          } else if (selectFirstIfNone && this.conversations.length > 0) {
+          } else if (selectFirstIfNone && !activeId && !this.loadingThread && this.conversations.length > 0) {
             this.selectConversation(this.conversations[0]);
           }
         },
@@ -414,6 +423,9 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
             return;
           }
           this.activeConversation = detail;
+          if (!this.conversations.some((c) => c.id === detail.id)) {
+            this.conversations = [detail, ...this.conversations];
+          }
           this.selectedMessageIds = new Set((detail.messages || []).map((m) => m.id));
           this.composerSender = 'STAFF';
           this.composerText = '';
@@ -752,6 +764,102 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
       const f = this.m3Extraction?.fields?.[item.key];
       return !f || f.status !== 'FOUND';
     });
+  }
+
+  get hasOutOfStockLine(): boolean {
+    return this.draftLines.some((line) => line.out_of_stock);
+  }
+
+  get isOrderReadyForConfirmReply(): boolean {
+    return (
+      !!this.activeConversation &&
+      this.draftLines.length > 0 &&
+      !this.hasOutOfStockLine &&
+      this.missingRequiredFields.length === 0
+    );
+  }
+
+  suggestConfirmOrderReply(): void {
+    if (!this.isOrderReadyForConfirmReply) {
+      return;
+    }
+    this.confirmReplyLoading = true;
+    this.llmService
+      .suggestQuestion({
+        field: 'ALL_FOUND',
+        status: 'FOUND',
+        customer_name: this.draftCustomerName || this.activeConversation?.customer_name,
+        phone: this.draftPhone.trim() || undefined,
+        shipping_address: this.draftShippingAddress.trim() || undefined,
+        items: this.draftLines.map((line) => ({
+          sku: line.sku || undefined,
+          product_name: line.raw_product_text || line.sku || undefined,
+          color: line.color || undefined,
+          size: line.size || undefined,
+          quantity: line.quantity ?? undefined,
+          unit_price_vnd: line.unit_price_vnd ?? undefined
+        })),
+        total_amount_vnd: this.estimatedDraftTotalVnd > 0 ? this.estimatedDraftTotalVnd : null,
+        out_of_stock: false,
+        llm: this.buildLlmOptions()
+      })
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (res) => {
+          this.confirmReplyLoading = false;
+          const question = res.data?.question;
+          if (question) {
+            this.composerText = question;
+            if (this.llmAssist) {
+              this.llmAssist = { ...this.llmAssist, suggested_reply: question };
+            }
+            this.toastr.success('Đã tạo tin nhắn chốt đơn kèm tổng tiền vào khung trả lời.');
+          }
+        },
+        error: (err) => {
+          this.confirmReplyLoading = false;
+          this.toastr.error(this.apiError.normalize(err, 'Không sinh được tin nhắn chốt đơn').message);
+        }
+      });
+  }
+
+  copySuggestedReply(text?: string | null): void {
+    const cleanText = (text || '').trim();
+    if (!cleanText) {
+      return;
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(cleanText).then(
+        () => this.toastr.success('Đã sao chép tin nhắn gợi ý.'),
+        () => this.toastr.warning('Không thể sao chép tự động, vui lòng bôi đen để copy.')
+      );
+    } else {
+      this.toastr.warning('Trình duyệt không hỗ trợ sao chép tự động.');
+    }
+  }
+
+  isTurnNormalizedMode(turnEx: TurnExtractionResponse | null): boolean {
+    return (
+      !!turnEx &&
+      turnEx.span_source_mode === 'NORMALIZED' &&
+      !!turnEx.text &&
+      turnEx.text.trim() !== (turnEx.original_text || '').trim()
+    );
+  }
+
+  getTurnHighlightedSegments(msg: ConversationMessageResponse): HighlightedTextSegment[] {
+    if (!this.showTurnHighlights || msg.sender_type !== 'CUSTOMER') {
+      return [{ text: msg.message_text || '', isSpan: false }];
+    }
+    const turnEx = this.getTurnExtraction(msg.id);
+    if (!turnEx || !turnEx.spans || turnEx.spans.length === 0 || this.isTurnNormalizedMode(turnEx)) {
+      return [{ text: msg.message_text || '', isSpan: false }];
+    }
+    return buildHighlightedSegments(msg.message_text, turnEx.spans);
+  }
+
+  getTurnNormalizedHighlightedSegments(turnEx: TurnExtractionResponse): HighlightedTextSegment[] {
+    return buildHighlightedSegments(turnEx.text, turnEx.spans);
   }
 
   getChannelDisplayLabel(channel?: string | null): string {

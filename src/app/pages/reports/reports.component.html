@@ -1,15 +1,119 @@
-<app-module-scaffold
-  title="Báo cáo & Thống kê Vận hành"
-  subtitle="Tổng hợp doanh thu dự kiến, tỷ lệ chốt đơn theo nhân viên và chất lượng trích xuất NLP"
-  iconClass="fa-solid fa-chart-line"
-  moduleBadge="REPORTS & ANALYTICS"
-  backendStatus="Skeleton Ready"
-  controllerRef="ReportController (/api/v1/reports)"
-  serviceRef="ReportService"
-  entityRef="DraftOrder, SalePost, PostComment, Customer"
-  [endpoints]="endpoints"
-  [features]="features"
-  [pingLoading]="pingLoading"
-  [pingResult]="pingResult"
-  (testConnection)="onTestConnection()"
-></app-module-scaffold>
+<div class="voie-page">
+  <section class="voie-page-header">
+    <div class="voie-page-header__left">
+      <div>
+        <h2 class="voie-page-title">
+          <i class="fa-solid fa-chart-pie reports-title-icon" aria-hidden="true"></i>
+          Báo cáo vận hành &amp; Chất lượng AI
+        </h2>
+      </div>
+    </div>
+
+    <div class="voie-page-actions">
+      <select
+        class="form-control form-control-sm reports-range-select"
+        [ngModel]="selectedDays"
+        (ngModelChange)="onRangeChange($event)"
+        aria-label="Khoảng thời gian báo cáo">
+        <option *ngFor="let opt of rangeOptions" [ngValue]="opt.days">{{ opt.label }}</option>
+      </select>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="loadReport()" [disabled]="loading">
+        <i class="fa-solid fa-rotate" [ngClass]="{ 'fa-spin': loading }" aria-hidden="true"></i>
+        <span>Làm mới</span>
+      </button>
+    </div>
+  </section>
+
+  <div *ngIf="errorState.message" class="voie-alert voie-alert--error">
+    <div class="voie-alert__content">
+      <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+      <span>{{ errorState.message }}</span>
+    </div>
+  </div>
+
+  <!-- Order & Revenue Summary Strip -->
+  <section class="reports-kpi-grid" *ngIf="summary">
+    <article class="voie-card reports-kpi-card">
+      <span class="reports-kpi-label">Doanh thu thực tế (Đã chốt)</span>
+      <strong class="reports-kpi-value reports-kpi-value--primary tabular-nums">
+        {{ formatCurrency(summary.total_revenue_vnd) }}
+      </strong>
+      <span class="reports-kpi-sub">Loại trừ đơn Hủy &amp; Từ chối</span>
+    </article>
+
+    <article class="voie-card reports-kpi-card">
+      <span class="reports-kpi-label">Đơn đã chốt / Tổng đơn</span>
+      <strong class="reports-kpi-value tabular-nums">
+        {{ summary.confirmed_orders }} / {{ summary.total_draft_orders }}
+      </strong>
+      <span class="reports-kpi-sub">Tỷ lệ chốt: {{ summary.conversion_rate_percent }}%</span>
+    </article>
+
+    <article class="voie-card reports-kpi-card">
+      <span class="reports-kpi-label">Chờ duyệt / Đã hủy / Từ chối</span>
+      <strong class="reports-kpi-value tabular-nums">
+        {{ summary.pending_orders }} / {{ summary.cancelled_orders }} / {{ summary.rejected_orders }}
+      </strong>
+      <span class="reports-kpi-sub">Trạng thái xử lý đơn nháp</span>
+    </article>
+
+    <article class="voie-card reports-kpi-card">
+      <span class="reports-kpi-label">Khách hàng CRM &amp; Bài đăng</span>
+      <strong class="reports-kpi-value tabular-nums">
+        {{ summary.total_customers }} KH • {{ summary.total_sale_posts }} bài
+      </strong>
+      <span class="reports-kpi-sub">Bình luận đã xử lý: {{ summary.total_comments_processed }} / {{ summary.total_comments }}</span>
+    </article>
+  </section>
+
+  <!-- 2-Column Analytics: CRM Tier Distribution & AI Field Error Breakdown -->
+  <section class="reports-grid-2" *ngIf="summary">
+    <article class="voie-card">
+      <header class="voie-card-header">
+        <h3 class="voie-card-title">
+          <i class="fa-solid fa-users reports-head-icon" aria-hidden="true"></i>
+          Phân bổ Khách hàng CRM theo hạng
+        </h3>
+      </header>
+
+      <div class="voie-card-body reports-bars">
+        <div class="reports-bar-row" *ngFor="let row of tierRows">
+          <div class="reports-bar-head">
+            <span class="badge" [ngClass]="row.badgeClass">{{ row.label }}</span>
+            <strong class="tabular-nums">{{ row.count }} khách ({{ row.percent }}%)</strong>
+          </div>
+          <div class="reports-progress-track">
+            <div class="reports-progress-fill reports-progress-fill--crm" [style.width.%]="row.percent"></div>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <article class="voie-card">
+      <header class="voie-card-header">
+        <h3 class="voie-card-title">
+          <i class="fa-solid fa-bug reports-head-icon--warn" aria-hidden="true"></i>
+          Phân tích trường AI hay trích xuất sai (HITL)
+        </h3>
+      </header>
+
+      <div class="voie-card-body">
+        <div *ngIf="fieldErrorRows.length === 0" class="reports-empty">
+          Chưa ghi nhận phản hồi chỉnh sửa AI nào trong bảng <code>hitl_feedbacks</code>.
+        </div>
+
+        <div class="reports-bars" *ngIf="fieldErrorRows.length > 0">
+          <div class="reports-bar-row" *ngFor="let err of fieldErrorRows">
+            <div class="reports-bar-head">
+              <strong>{{ err.label }}</strong>
+              <span class="badge badge-warning tabular-nums">{{ err.count }} lần sửa</span>
+            </div>
+            <div class="reports-progress-track">
+              <div class="reports-progress-fill reports-progress-fill--ai" [style.width.%]="err.percent"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </article>
+  </section>
+</div>

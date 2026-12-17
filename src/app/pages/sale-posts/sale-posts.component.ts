@@ -1,6 +1,6 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Subject, interval, takeUntil } from 'rxjs';
 import {
   CreateSalePostRequest,
@@ -110,10 +110,13 @@ export class SalePostsComponent implements OnInit, OnDestroy {
   deletingPost = false;
   postPendingDelete: SalePostResponse | null = null;
 
+  private requestedPostId: string | null = null;
+  private requestedCommentId: string | null = null;
   private readonly destroy$ = new Subject<void>();
 
   constructor(
     private fb: FormBuilder,
+    private route: ActivatedRoute,
     private router: Router,
     private authService: AuthService,
     private salePostService: SalePostService,
@@ -149,6 +152,9 @@ export class SalePostsComponent implements OnInit, OnDestroy {
         this.canEscalateInbox = perms.includes('PERM_ORDER_EXTRACT') || perms.includes('PERM_COMMENT_WRITE');
         this.canManageChannels = perms.includes('PERM_ADMIN_MANAGE');
       });
+
+    this.requestedPostId = this.route.snapshot.queryParamMap.get('postId');
+    this.requestedCommentId = this.route.snapshot.queryParamMap.get('commentId');
 
     this.loadChannelStatus();
     this.loadCatalogProducts();
@@ -225,6 +231,34 @@ export class SalePostsComponent implements OnInit, OnDestroy {
           this.loadingPosts = false;
           this.posts = res.data?.content ?? [];
           this.totalPosts = res.data?.total_elements ?? this.posts.length;
+
+          if (this.requestedPostId) {
+            const targetPostId = this.requestedPostId;
+            this.requestedPostId = null;
+            const matchedPost = this.posts.find((p) => p.id === targetPostId);
+            if (matchedPost) {
+              this.selectPost(matchedPost);
+              return;
+            }
+            this.salePostService
+              .getPostById(targetPostId)
+              .pipe(takeUntil(this.destroy$))
+              .subscribe({
+                next: (postRes) => {
+                  if (postRes.data) {
+                    this.selectPost(postRes.data);
+                  } else if (autoSelectFirst && this.posts.length > 0) {
+                    this.selectPost(this.posts[0]);
+                  }
+                },
+                error: () => {
+                  if (autoSelectFirst && this.posts.length > 0) {
+                    this.selectPost(this.posts[0]);
+                  }
+                }
+              });
+            return;
+          }
 
           if (this.selectedPost) {
             const updated = this.posts.find((p) => p.id === this.selectedPost!.id);
@@ -347,6 +381,14 @@ export class SalePostsComponent implements OnInit, OnDestroy {
     if (this.comments.length === 0) {
       this.selectedComment = null;
       return;
+    }
+    if (this.requestedCommentId) {
+      const matched = this.comments.find((c) => c.id === this.requestedCommentId);
+      this.requestedCommentId = null;
+      if (matched) {
+        this.selectComment(matched);
+        return;
+      }
     }
     if (this.selectedComment) {
       const updated = this.comments.find((c) => c.id === this.selectedComment!.id);

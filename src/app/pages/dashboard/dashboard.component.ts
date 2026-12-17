@@ -1,10 +1,27 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
-import { Router } from '@angular/router';
-import { Subject, catchError, of, takeUntil } from 'rxjs';
-import { HealthResponse } from '../../dto/response/Health/HealthResponse';
-import { SIDEBAR_NAV_SECTIONS, SidebarNavSection } from '../../helper/constraint/sidebar-nav';
-import { AuthService } from '../../service/AuthService/auth-service.service';
-import { HealthService } from '../../service/HealthService/health.service';
+import { Subject, takeUntil } from 'rxjs';
+import {
+  DailyMetricPoint,
+  ReportSummaryResponse
+} from '../../dto/response/Report/ReportResponse';
+import {
+  UiErrorState,
+  emptyUiError,
+  formatVnd,
+  toUiError
+} from '../../helper/catalog-utils';
+import { ReportService } from '../../service/ReportService/report.service';
+import { ApiErrorService } from '../../service/SystemService/api-error.service';
+
+interface ChartBarPoint {
+  point: DailyMetricPoint;
+  xCenter: number;
+  barX: number;
+  barY: number;
+  barWidth: number;
+  barHeight: number;
+  lineY: number;
+}
 
 @Component({
   selector: 'app-dashboard',
@@ -12,38 +29,40 @@ import { HealthService } from '../../service/HealthService/health.service';
   styleUrls: ['./dashboard.component.css']
 })
 export class DashboardComponent implements OnInit, OnDestroy {
-  username = '';
-  roles: string[] = [];
-  permissions: string[] = [];
+  readonly formatCurrency = formatVnd;
+  readonly rangeOptions: Array<{ label: string; days: number | null }> = [
+    { label: '7 ngày qua', days: 7 },
+    { label: '30 ngày qua', days: 30 },
+    { label: 'Tất cả thời gian', days: null }
+  ];
 
-  healthLoading = true;
-  healthError = false;
-  healthData: HealthResponse | null = null;
-  backendStatus = 'Đang kiểm tra...';
+  selectedDays: number | null = 7;
+  loading = false;
+  errorState: UiErrorState = emptyUiError();
+  summary: ReportSummaryResponse | null = null;
+  hoveredBarIndex: number | null = null;
 
-  visibleNavSections: SidebarNavSection[] = [];
-  private readonly allSections: SidebarNavSection[] = SIDEBAR_NAV_SECTIONS.filter(
-    (sec) => sec.title !== 'Tài khoản'
-  );
-  private destroy$ = new Subject<void>();
+  // SVG chart geometry (viewBox 0 0 640 240)
+  readonly chartWidth = 640;
+  readonly chartHeight = 240;
+  readonly padLeft = 42;
+  readonly padRight = 18;
+  readonly padTop = 18;
+  readonly padBottom = 32;
+
+  chartBars: ChartBarPoint[] = [];
+  revenueLinePoints = '';
+  yAxisTicks: Array<{ value: number; y: number }> = [];
+
+  private readonly destroy$ = new Subject<void>();
 
   constructor(
-    private authService: AuthService,
-    private healthService: HealthService,
-    private router: Router
+    private reportService: ReportService,
+    private apiError: ApiErrorService
   ) {}
 
   ngOnInit(): void {
-    this.authService.authState$
-      .pipe(takeUntil(this.destroy$))
-      .subscribe((state) => {
-        this.username = state.username || 'User';
-        this.roles = state.roles || [];
-        this.permissions = state.permissions || [];
-        this.visibleNavSections = this.filterSections(this.permissions);
-      });
-
-    this.loadHealth();
+    this.loadSummary();
   }
 
   ngOnDestroy(): void {
@@ -51,56 +70,142 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.destroy$.complete();
   }
 
-  loadHealth(): void {
-    this.healthLoading = true;
-    this.healthError = false;
-    this.backendStatus = 'Đang kiểm tra...';
+  onRangeChange(days: number | null): void {
+    this.selectedDays = days;
+    this.loadSummary();
+  }
 
-    this.healthService
-      .getHealth()
-      .pipe(
-        takeUntil(this.destroy$),
-        catchError(() => of(null))
-      )
-      .subscribe((res) => {
-        this.healthLoading = false;
-        if (res?.success && res.data?.status === 'UP') {
-          this.healthData = res.data;
-          this.healthError = false;
-          this.backendStatus = 'UP (VOIE-BE Ready)';
-        } else {
-          this.healthData = null;
-          this.healthError = true;
-          this.backendStatus = 'Offline';
+  loadSummary(): void {
+    this.loading = true;
+    this.errorState = emptyUiError();
+    this.hoveredBarIndex = null;
+
+    this.reportService
+      .getSummary(this.selectedDays)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (res) => {
+          this.loading = false;
+          this.summary = res.data ?? null;
+          this.rebuildChart(this.summary?.daily_series || []);
+        },
+        error: (err) => {
+          this.loading = false;
+          this.errorState = toUiError(
+            this.apiError.normalize(err, 'Không tải được dữ liệu Dashboard từ máy chủ.')
+          );
         }
       });
   }
 
-  get llmSummaryText(): string {
-    const llm = this.healthData?.llm;
-    if (!llm) return 'Chưa có dữ liệu';
-    const providers: string[] = [];
-    if (llm.gemini_configured) providers.push('Gemini');
-    if (llm.openai_configured) providers.push('OpenAI');
-    if (providers.length > 0) return providers.join(' · ');
-    return llm.offline_fallback_available ? 'Offline Fallback' : 'Chưa cấu hình';
+  get hoveredPoint(): ChartBarPoint | null {
+    if (this.hoveredBarIndex === null) {
+      return null;
+    }
+    return this.chartBars[this.hoveredBarIndex] || null;
   }
 
-  onLogout(): void {
-    this.authService.logout();
-    this.router.navigate(['/login']);
+  getInitial(name?: string | null): string {
+    const clean = (name || '').trim();
+    return clean ? clean.charAt(0).toUpperCase() : '?';
   }
 
-  private filterSections(permissions: string[]): SidebarNavSection[] {
-    return this.allSections
-      .map((section) => ({
-        ...section,
-        items: section.items.filter(
-          (item) =>
-            !item.requiredPermissions?.length ||
-            item.requiredPermissions.some((permission) => permissions.includes(permission))
-        )
-      }))
-      .filter((section) => section.items.length > 0);
+  getCommentStatusLabel(status?: string | null): string {
+    switch ((status || '').toUpperCase()) {
+      case 'SENT':
+      case 'APPROVED':
+        return 'Đã xử lý';
+      case 'IGNORED':
+        return 'Bỏ qua';
+      default:
+        return 'Đang xử lý';
+    }
+  }
+
+  getCommentStatusClass(status?: string | null): string {
+    switch ((status || '').toUpperCase()) {
+      case 'SENT':
+      case 'APPROVED':
+        return 'badge-success';
+      case 'IGNORED':
+        return 'badge-draft';
+      default:
+        return 'badge-warning';
+    }
+  }
+
+  getOrderStatusLabel(status?: string | null): string {
+    switch ((status || '').toUpperCase()) {
+      case 'CONFIRMED':
+        return 'Đã chốt đơn';
+      case 'REJECTED':
+        return 'Từ chối';
+      case 'CANCELLED':
+        return 'Đã hủy';
+      default:
+        return 'Chờ duyệt';
+    }
+  }
+
+  getOrderStatusClass(status?: string | null): string {
+    switch ((status || '').toUpperCase()) {
+      case 'CONFIRMED':
+        return 'badge-success';
+      case 'REJECTED':
+        return 'badge-danger';
+      case 'CANCELLED':
+        return 'badge-draft';
+      default:
+        return 'badge-warning';
+    }
+  }
+
+  private rebuildChart(series: DailyMetricPoint[]): void {
+    const plotWidth = this.chartWidth - this.padLeft - this.padRight;
+    const plotHeight = this.chartHeight - this.padTop - this.padBottom;
+    const baselineY = this.padTop + plotHeight;
+
+    if (!series.length) {
+      this.chartBars = [];
+      this.revenueLinePoints = '';
+      this.yAxisTicks = [];
+      return;
+    }
+
+    const maxOrders = Math.max(4, ...series.map((d) => d.order_count || 0));
+    const niceMaxOrders = Math.ceil(maxOrders / 4) * 4;
+    const maxRevenue = Math.max(100_000, ...series.map((d) => d.revenue_vnd || 0));
+
+    this.yAxisTicks = [0, 1, 2, 3, 4].map((step) => {
+      const value = Math.round((niceMaxOrders * step) / 4);
+      const y = baselineY - (plotHeight * step) / 4;
+      return { value, y };
+    });
+
+    const slotWidth = plotWidth / series.length;
+    const barWidth = Math.min(34, Math.max(8, slotWidth * 0.48));
+
+    this.chartBars = series.map((point, idx) => {
+      const xCenter = this.padLeft + slotWidth * idx + slotWidth / 2;
+      const barHeight = Math.max(
+        point.order_count > 0 ? 4 : 0,
+        (point.order_count / niceMaxOrders) * plotHeight
+      );
+      const barY = baselineY - barHeight;
+      const lineY = baselineY - (point.revenue_vnd / maxRevenue) * (plotHeight * 0.92);
+      return {
+        point,
+        xCenter,
+        barX: xCenter - barWidth / 2,
+        barY,
+        barWidth,
+        barHeight,
+        lineY
+      };
+    });
+
+    this.revenueLinePoints = this.chartBars
+      .map((b) => `${b.xCenter.toFixed(1)},${b.lineY.toFixed(1)}`)
+      .join(' ');
   }
 }
