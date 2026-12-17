@@ -12,6 +12,8 @@ export interface SalePostResponse {
   product_sku: string | null;
   product_name: string | null;
   category_code: string | null;
+  image_url?: string | null;
+  image_urls?: string[];
   title: string;
   content: string;
   price_vnd: number | null;

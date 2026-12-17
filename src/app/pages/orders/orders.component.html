@@ -6,9 +6,6 @@
           <i class="fa-solid fa-file-invoice orders-title-icon" aria-hidden="true"></i>
           Quản lý Đơn hàng
         </h2>
-        <p class="voie-page-subtitle">
-          Theo dõi đơn hàng lên từ hội thoại, kiểm tra thông tin giao nhận và duyệt chốt đơn.
-        </p>
       </div>
     </div>
 
@@ -134,36 +131,356 @@
         </tbody>
       </table>
     </div>
+
+    <app-pagination
+      *ngIf="!loading && totalElements > 0"
+      [page]="page"
+      [pageSize]="size"
+      [totalElements]="totalElements"
+      [pageSizeOptions]="pageSizeOptions"
+      itemLabel="đơn hàng"
+      (pageChange)="onPageChange($event)"
+      (pageSizeChange)="onPageSizeChange($event)">
+    </app-pagination>
   </section>
 </div>
 
-<!-- Order Detail Modal -->
+<!-- Order Detail & Edit Modal -->
 <div class="modal-backdrop" *ngIf="selectedOrder" (click)="closeDetail()">
-  <div class="modal-dialog" (click)="$event.stopPropagation()">
+  <div class="modal-dialog order-detail-dialog" (click)="$event.stopPropagation()">
     <div class="modal-header">
       <div>
-        <h3 class="modal-title">Chi tiết đơn hàng #{{ selectedOrder.order_code }}</h3>
-        <p class="modal-subtitle">Nguồn tạo: Chốt đơn từ hội thoại / bài đăng</p>
+        <div class="order-detail-title-row">
+          <h3 class="modal-title">
+            {{ editMode ? 'Chỉnh sửa đơn hàng' : 'Chi tiết đơn hàng' }} #{{ selectedOrder.order_code }}
+          </h3>
+          <span class="badge" [ngClass]="getStatusBadgeClass(selectedOrder.status)">
+            {{ getStatusLabel(selectedOrder.status) }}
+          </span>
+          <span *ngIf="selectedOrder.needs_manual_review && !editMode" class="badge badge-warning">
+            Cần kiểm tra
+          </span>
+        </div>
+        <p class="modal-subtitle">
+          Tạo lúc {{ selectedOrder.created_at | date: 'HH:mm dd/MM/yyyy' }}
+          <span *ngIf="selectedOrder.reviewed_by">
+            • Duyệt bởi {{ selectedOrder.reviewed_by }} ({{ selectedOrder.reviewed_at | date: 'HH:mm dd/MM/yyyy' }})
+          </span>
+        </p>
       </div>
       <button type="button" class="modal-close-btn" (click)="closeDetail()" aria-label="Đóng">
         <i class="fa-solid fa-xmark" aria-hidden="true"></i>
       </button>
     </div>
 
-    <div class="modal-body">
-      <div>
-        <span class="form-label">Nội dung hội thoại gốc:</span>
-        <pre class="raw-msg-box">{{ selectedOrder.raw_message }}</pre>
+    <div class="modal-body order-detail-body">
+      <div *ngIf="editError.message" class="voie-alert voie-alert--error">
+        <div class="voie-alert__content">
+          <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+          <span>{{ editError.message }}</span>
+        </div>
       </div>
-      <div class="sub-meta" *ngIf="selectedOrder.order_note">
-        <strong>Ghi chú:</strong> {{ selectedOrder.order_note }}
-      </div>
-      <div class="sub-meta" *ngIf="selectedOrder.cancel_reason">
-        <strong>Lý do hủy:</strong> {{ selectedOrder.cancel_reason }}
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" (click)="closeDetail()">Đóng</button>
-      </div>
+
+      <!-- VIEW MODE -->
+      <ng-container *ngIf="!editMode">
+        <section class="order-detail-section">
+          <h4 class="order-section-title">
+            <i class="fa-solid fa-user" aria-hidden="true"></i>
+            Thông tin khách hàng &amp; giao hàng
+          </h4>
+          <div class="order-info-grid">
+            <div class="order-info-item">
+              <span class="order-info-label">Khách hàng</span>
+              <span class="order-info-value" [class.is-missing]="!selectedOrder.customer_name">
+                {{ selectedOrder.customer_name || 'Chưa rõ tên' }}
+              </span>
+            </div>
+            <div class="order-info-item">
+              <span class="order-info-label">Số điện thoại</span>
+              <span class="order-info-value tabular-nums" [class.is-missing]="!selectedOrder.phone">
+                {{ selectedOrder.phone || 'Thiếu SĐT' }}
+              </span>
+            </div>
+            <div class="order-info-item order-info-item--full">
+              <span class="order-info-label">Địa chỉ nhận hàng</span>
+              <span class="order-info-value" [class.is-missing]="!selectedOrder.shipping_address">
+                {{ selectedOrder.shipping_address || 'Thiếu địa chỉ giao hàng' }}
+              </span>
+            </div>
+            <div class="order-info-item">
+              <span class="order-info-label">Thời gian giao</span>
+              <span class="order-info-value">{{ selectedOrder.delivery_time || '—' }}</span>
+            </div>
+            <div class="order-info-item">
+              <span class="order-info-label">Ghi chú giá / Ship</span>
+              <span class="order-info-value">{{ selectedOrder.price_note || '—' }}</span>
+            </div>
+            <div class="order-info-item order-info-item--full" *ngIf="selectedOrder.order_note">
+              <span class="order-info-label">Ghi chú đơn hàng</span>
+              <span class="order-info-value">{{ selectedOrder.order_note }}</span>
+            </div>
+            <div class="order-info-item order-info-item--full" *ngIf="selectedOrder.cancel_reason">
+              <span class="order-info-label">Lý do hủy</span>
+              <span class="order-info-value is-missing">
+                {{ selectedOrder.cancel_reason }}
+                <span *ngIf="selectedOrder.cancelled_by"> (bởi {{ selectedOrder.cancelled_by }})</span>
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <section class="order-detail-section">
+          <h4 class="order-section-title">
+            <i class="fa-solid fa-shirt" aria-hidden="true"></i>
+            Sản phẩm đặt mua ({{ selectedOrder.items.length || 0 }})
+          </h4>
+          <div class="table-responsive">
+            <table class="voie-table order-items-table">
+              <thead>
+                <tr>
+                  <th>Sản phẩm</th>
+                  <th>Màu / Size</th>
+                  <th class="col-center">SL</th>
+                  <th class="col-right">Đơn giá</th>
+                  <th class="col-right">Thành tiền</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let item of selectedOrder.items">
+                  <td>
+                    <strong>{{ item.raw_product_text }}</strong>
+                    <div class="sub-meta" *ngIf="item.sku"><code>{{ item.sku }}</code></div>
+                  </td>
+                  <td>{{ item.color || '—' }} / {{ item.size || '—' }}</td>
+                  <td class="col-center tabular-nums">
+                    <span [class.is-missing]="!item.quantity">{{ item.quantity || '?' }}</span>
+                  </td>
+                  <td class="col-right tabular-nums">
+                    {{ item.unit_price_vnd ? formatCurrency(item.unit_price_vnd) : '—' }}
+                  </td>
+                  <td class="col-right tabular-nums">
+                    <strong>{{ getLineTotalVnd(item) ? formatCurrency(getLineTotalVnd(item)!) : '—' }}</strong>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="order-total-bar">
+            <span>Tổng tiền đơn hàng:</span>
+            <strong class="tabular-nums">
+              {{ selectedOrder.total_amount_vnd ? formatCurrency(selectedOrder.total_amount_vnd) : 'Chưa xác định' }}
+            </strong>
+          </div>
+        </section>
+
+        <section class="order-detail-section">
+          <h4 class="order-section-title">
+            <i class="fa-regular fa-comment-dots" aria-hidden="true"></i>
+            Nội dung hội thoại gốc
+          </h4>
+          <pre class="raw-msg-box">{{ selectedOrder.raw_message }}</pre>
+        </section>
+
+        <div class="modal-footer order-detail-footer">
+          <button type="button" class="btn btn-secondary" (click)="closeDetail()">Đóng</button>
+          <div class="order-detail-footer__actions">
+            <button
+              *ngIf="canEditSelectedOrder()"
+              type="button"
+              class="btn btn-outline-warning"
+              (click)="startEditOrder()">
+              <i class="fa-solid fa-pen" aria-hidden="true"></i>
+              <span>Sửa đơn</span>
+            </button>
+            <button
+              *ngIf="canReview && selectedOrder.status === 'PENDING_REVIEW'"
+              type="button"
+              class="btn btn-primary"
+              (click)="openReviewFromDetail('CONFIRMED')">
+              <i class="fa-solid fa-check" aria-hidden="true"></i>
+              <span>Chốt đơn</span>
+            </button>
+          </div>
+        </div>
+      </ng-container>
+
+      <!-- EDIT MODE (PENDING_REVIEW ONLY) -->
+      <ng-container *ngIf="editMode">
+        <section class="order-detail-section">
+          <h4 class="order-section-title">
+            <i class="fa-solid fa-user-pen" aria-hidden="true"></i>
+            Thông tin khách hàng &amp; giao hàng
+          </h4>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label">Tên khách hàng</label>
+              <input
+                type="text"
+                class="form-control"
+                [(ngModel)]="editForm.customer_name"
+                placeholder="Nhập tên người nhận" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Số điện thoại <span class="req">*</span></label>
+              <input
+                type="text"
+                class="form-control"
+                [(ngModel)]="editForm.phone"
+                placeholder="09xxxxxxxx (10 số)" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Địa chỉ nhận hàng <span class="req">*</span></label>
+            <input
+              type="text"
+              class="form-control"
+              [(ngModel)]="editForm.shipping_address"
+              placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/TP" />
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label">Thời gian giao</label>
+              <input
+                type="text"
+                class="form-control"
+                [(ngModel)]="editForm.delivery_time"
+                placeholder="Sáng / Chiều / Giờ hành chính" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Ghi chú giá / Ship</label>
+              <input
+                type="text"
+                class="form-control"
+                [(ngModel)]="editForm.price_note"
+                placeholder="Freeship / COD..." />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Ghi chú đơn hàng</label>
+            <textarea
+              rows="2"
+              class="form-control"
+              [(ngModel)]="editForm.order_note"
+              placeholder="Lưu ý đóng gói hoặc yêu cầu riêng..."></textarea>
+          </div>
+        </section>
+
+        <section class="order-detail-section">
+          <div class="order-section-head">
+            <h4 class="order-section-title">
+              <i class="fa-solid fa-shirt" aria-hidden="true"></i>
+              Sản phẩm đặt mua ({{ editForm.items.length }})
+            </h4>
+            <button type="button" class="btn btn-secondary btn-xs" (click)="addEditItem()">
+              <i class="fa-solid fa-plus" aria-hidden="true"></i>
+              <span>Thêm dòng</span>
+            </button>
+          </div>
+
+          <div class="edit-items-list">
+            <div *ngFor="let item of editForm.items; let idx = index" class="edit-item-card">
+              <div class="edit-item-row">
+                <div class="form-group">
+                  <label class="form-label">Sản phẩm Catalog (SKU)</label>
+                  <select
+                    class="form-control"
+                    [ngModel]="item.sku"
+                    (ngModelChange)="onEditItemSkuChange(item, $event)">
+                    <option value="">-- Chọn mẫu áo --</option>
+                    <option *ngFor="let prod of catalogProducts" [value]="prod.sku">
+                      {{ prod.sku }} — {{ prod.name }}
+                    </option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Tên sản phẩm hiển thị</label>
+                  <input
+                    type="text"
+                    class="form-control"
+                    [(ngModel)]="item.raw_product_text"
+                    placeholder="Tên mẫu áo" />
+                </div>
+                <button
+                  type="button"
+                  class="btn btn-outline-danger btn-xs edit-item-remove"
+                  (click)="removeEditItem(idx)"
+                  aria-label="Xóa dòng">
+                  <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                </button>
+              </div>
+
+              <div class="edit-item-attrs">
+                <div class="form-group">
+                  <label class="form-label">Màu sắc</label>
+                  <input
+                    type="text"
+                    class="form-control"
+                    list="order-edit-colors"
+                    [ngModel]="item.color"
+                    (ngModelChange)="item.color = $event; onEditItemAttributeChange(item)"
+                    placeholder="Đen / Trắng / Be..." />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Kích cỡ</label>
+                  <input
+                    type="text"
+                    class="form-control"
+                    list="order-edit-sizes"
+                    [ngModel]="item.size"
+                    (ngModelChange)="item.size = $event; onEditItemAttributeChange(item)"
+                    placeholder="S / M / L / XL..." />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Số lượng</label>
+                  <input
+                    type="number"
+                    min="1"
+                    class="form-control"
+                    [ngModel]="item.quantity"
+                    (ngModelChange)="item.quantity = $event; onEditItemQuantityChange(item)" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Đơn giá (VNĐ)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1000"
+                    class="form-control"
+                    [(ngModel)]="item.unit_price_vnd"
+                    placeholder="Tự lấy theo phân loại" />
+                </div>
+              </div>
+              <div *ngIf="item.stock_warning" class="edit-item-warn">
+                {{ item.stock_warning }}
+              </div>
+            </div>
+          </div>
+
+          <datalist id="order-edit-colors">
+            <option *ngFor="let c of catalogColors" [value]="c.name"></option>
+          </datalist>
+          <datalist id="order-edit-sizes">
+            <option *ngFor="let s of catalogSizes" [value]="s.code"></option>
+          </datalist>
+
+          <div class="order-total-bar">
+            <span>Tạm tính sau chỉnh sửa:</span>
+            <strong class="tabular-nums">{{ formatCurrency(estimatedEditTotalVnd) }}</strong>
+          </div>
+        </section>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" (click)="cancelEditOrder()" [disabled]="editSaving">
+            Hủy sửa
+          </button>
+          <button type="button" class="btn btn-primary" (click)="saveOrderEdit()" [disabled]="editSaving">
+            {{ editSaving ? 'Đang lưu...' : 'Lưu thay đổi' }}
+          </button>
+        </div>
+      </ng-container>
     </div>
   </div>
 </div>

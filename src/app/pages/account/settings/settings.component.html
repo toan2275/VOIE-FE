@@ -1,15 +1,110 @@
-<app-module-scaffold
-  title="Cài đặt LLM & API"
-  subtitle="Khung cấu hình tùy chọn hệ thống và kiểm tra kết nối backend VOIE-BE"
-  iconClass="fa-solid fa-sliders"
-  moduleBadge="SYSTEM SETTINGS"
-  backendStatus="Health Ready"
-  controllerRef="HealthController (/api/v1/health)"
-  serviceRef="VoiePreferencesService & HealthService"
-  entityRef="VoiePreferences (localStorage)"
-  [endpoints]="endpoints"
-  [features]="features"
-  [pingLoading]="pingLoading"
-  [pingResult]="pingResult"
-  (testConnection)="onTestConnection()"
-></app-module-scaffold>
+<div class="voie-page">
+  <section class="voie-page-header">
+    <div>
+      <h2 class="voie-page-title">
+        <i class="fa-solid fa-sliders settings-title-icon" aria-hidden="true"></i>
+        Cài đặt LLM &amp; API
+      </h2>
+    </div>
+  </section>
+
+  <app-error-banner
+    [title]="pageError.title"
+    [message]="pageError.message"
+    [showRetry]="true"
+    (retry)="loadSystemStatus()">
+  </app-error-banner>
+
+  <section class="voie-stats-grid">
+    <div class="voie-stat-card">
+      <div>
+        <div class="voie-stat-label">Backend API</div>
+        <div class="voie-stat-value">{{ healthData?.status || '—' }}</div>
+        <div class="voie-stat-meta">{{ healthData?.service || 'voie-be' }}</div>
+      </div>
+    </div>
+
+    <div class="voie-stat-card">
+      <div>
+        <div class="voie-stat-label">Gemini (.env)</div>
+        <div class="voie-stat-value">
+          <span class="badge" [ngClass]="llmStatus?.gemini_configured ? 'badge-success' : 'badge-warning'">
+            {{ llmStatus?.gemini_configured ? 'Đã cấu hình' : 'Chưa có key' }}
+          </span>
+        </div>
+        <div class="voie-stat-meta">Quản lý tập trung tại Backend</div>
+      </div>
+    </div>
+
+    <div class="voie-stat-card">
+      <div>
+        <div class="voie-stat-label">OpenAI (.env)</div>
+        <div class="voie-stat-value">
+          <span class="badge" [ngClass]="llmStatus?.openai_configured ? 'badge-success' : 'badge-draft'">
+            {{ llmStatus?.openai_configured ? 'Đã cấu hình' : 'Chưa có key' }}
+          </span>
+        </div>
+        <div class="voie-stat-meta">Nhà cung cấp dự phòng</div>
+      </div>
+    </div>
+
+    <div class="voie-stat-card">
+      <div>
+        <div class="voie-stat-label">Quy tắc Offline</div>
+        <div class="voie-stat-value">
+          <span class="badge badge-success">
+            {{ llmStatus?.offline_fallback_available === false ? 'Tắt' : 'Sẵn sàng' }}
+          </span>
+        </div>
+        <div class="voie-stat-meta">Tự động dự phòng khi mất kết nối AI</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="voie-card">
+    <div class="voie-card-header">
+      <div>
+        <h3 class="voie-card-title">Cấu hình mặc định cho Chốt đơn Pancake</h3>
+      </div>
+    </div>
+
+    <div class="voie-card-body settings-form">
+      <div class="settings-note-box">
+        <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+        <span>
+          <strong>Bảo mật khóa API:</strong> Khóa <code>GEMINI_API_KEY</code> / <code>OPENAI_API_KEY</code> được lưu trực tiếp trong file
+          <code>.env</code> ở Backend, không nhập hoặc lưu trên trình duyệt.
+        </span>
+      </div>
+
+      <label class="checkbox-label">
+        <input type="checkbox" [(ngModel)]="prefs.defaultUseLlm" />
+        <span>Bật mặc định AI hỗ trợ chuẩn hóa teencode và gợi ý câu trả lời CSKH</span>
+      </label>
+
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label" for="settings-provider">Nhà cung cấp AI ưu tiên</label>
+          <select id="settings-provider" class="form-control" [(ngModel)]="prefs.llmProvider">
+            <option *ngFor="let opt of providerOptions" [value]="opt.value">{{ opt.label }}</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="settings-model">Model tùy chọn (để trống dùng mặc định BE)</label>
+          <input
+            id="settings-model"
+            type="text"
+            class="form-control"
+            [(ngModel)]="prefs.llmModel"
+            placeholder="VD: gemini-2.5-flash" />
+        </div>
+      </div>
+
+      <div class="settings-actions">
+        <button type="button" class="btn btn-secondary" (click)="resetPreferences()">Khôi phục mặc định</button>
+        <button type="button" class="btn btn-primary" (click)="savePreferences()">Lưu cài đặt</button>
+      </div>
+    </div>
+  </section>
+</div>

@@ -11,7 +11,8 @@ import {
   DraftOrderItemRequest,
   EvidenceSpanRequest
 } from '../../dto/request/Order/DraftOrderRequest';
-import { ProductResponse } from '../../dto/response/Catalog/CatalogResponse';
+import { ColorResponse, ProductResponse } from '../../dto/response/Catalog/CatalogResponse';
+import { ProductVariantResponse } from '../../dto/response/Catalog/VariantResponse';
 import {
   ConversationAiWorkspaceResponse,
   ConversationMessageResponse,
@@ -34,14 +35,25 @@ import { FieldStatus } from '../../helper/enums/FieldStatus';
 import { MessageSenderType } from '../../helper/enums/MessageSenderType';
 import { OrderStatus } from '../../helper/enums/OrderStatus';
 import {
+  DEFAULT_CATALOG_PAGE_SIZE,
   UiErrorState,
+  computeTotalPages,
   emptyUiError,
   formatVnd,
+  getActiveColorNamesForVariants,
+  getActiveSizesForVariants,
+  resolveOrderLineVariantMatch,
   toUiError
 } from '../../helper/catalog-utils';
 import { CatalogService } from '../../service/CatalogService/catalog.service';
+import { CatalogVariantService } from '../../service/CatalogVariantService/catalog-variant.service';
 import { ConversationInboxService } from '../../service/ConversationService/conversation-inbox.service';
 import { CustomerService } from '../../service/CustomerService/customer.service';
+import {
+  getCustomerTierBadgeClass,
+  getCustomerTierLabel,
+  isVipCustomerTier
+} from '../../helper/customer-tier-utils';
 import { DraftOrderService } from '../../service/DraftOrderService/draft-order.service';
 import { LlmService } from '../../service/LlmService/llm.service';
 import { ApiErrorService } from '../../service/SystemService/api-error.service';
@@ -103,11 +115,16 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
 
   // Catalog reference for manual draft-order selection
   catalogProducts: ProductResponse[] = [];
+  catalogColors: ColorResponse[] = [];
+  variantsBySku: Record<string, ProductVariantResponse[]> = {};
 
   // Zone 1: Customers / Conversations list
   loadingConversations = false;
   conversationsError: UiErrorState = emptyUiError();
   conversations: ConversationSessionResponse[] = [];
+  totalConversations = 0;
+  conversationsPage = 0;
+  readonly conversationsPageSize = DEFAULT_CATALOG_PAGE_SIZE;
   searchKeyword = '';
   statusFilter: ConversationQueueFilter = 'ACTIVE';
 
@@ -167,6 +184,7 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
     private draftOrderService: DraftOrderService,
     private customerService: CustomerService,
     private catalogService: CatalogService,
+    private catalogVariantService: CatalogVariantService,
     private preferencesService: VoiePreferencesService,
     private apiError: ApiErrorService,
     private toastr: ToastrService
@@ -245,6 +263,16 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
           this.catalogProducts = [];
         }
       });
+
+    this.catalogService
+      .getOverview()
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (res) => {
+          this.catalogColors = res.data?.colors || [];
+        },
+        error: () => void 0
+      });
   }
 
   loadConversations(selectFirstIfNone = false): void {
@@ -256,12 +284,13 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
     const activeOnly = this.statusFilter === 'ACTIVE';
 
     this.conversationService
-      .getConversations(apiStatus, 0, 40, this.searchKeyword, activeOnly)
+      .getConversations(apiStatus, this.conversationsPage, this.conversationsPageSize, this.searchKeyword, activeOnly)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (res) => {
           this.loadingConversations = false;
           this.conversations = res.data?.content || [];
+          this.totalConversations = res.data?.total_elements ?? this.conversations.length;
           const activeId = this.activeConversation?.id;
           if (this.requestedConversationId) {
             this.openRequestedOrFirstConversation();
@@ -285,10 +314,24 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
 
   onFilterStatusChange(status: ConversationQueueFilter): void {
     this.statusFilter = status;
+    this.conversationsPage = 0;
     this.loadConversations(true);
   }
 
   onSearchSubmit(): void {
+    this.conversationsPage = 0;
+    this.loadConversations(false);
+  }
+
+  get totalConversationsPages(): number {
+    return computeTotalPages(this.totalConversations, this.conversationsPageSize);
+  }
+
+  goToConversationsPage(nextPage: number): void {
+    if (nextPage < 0 || nextPage >= this.totalConversationsPages || nextPage === this.conversationsPage) {
+      return;
+    }
+    this.conversationsPage = nextPage;
     this.loadConversations(false);
   }
 
@@ -302,12 +345,13 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
     const activeOnly = this.statusFilter === 'ACTIVE';
 
     this.conversationService
-      .getConversations(apiStatus, 0, 40, this.searchKeyword, activeOnly)
+      .getConversations(apiStatus, this.conversationsPage, this.conversationsPageSize, this.searchKeyword, activeOnly)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (res) => {
           const freshList = res.data?.content || [];
           this.conversations = freshList;
+          this.totalConversations = res.data?.total_elements ?? freshList.length;
           const activeId = this.activeConversation?.id;
           if (!activeId) {
             return;
@@ -677,8 +721,10 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
         ...nextLine,
         quantity: this.draftLines[existingIndex].quantity || 1
       };
+      this.syncLineVariantAndPrice(this.draftLines[existingIndex], !advice.price_vnd);
     } else {
       this.draftLines = [...this.draftLines, nextLine];
+      this.syncLineVariantAndPrice(nextLine, !advice.price_vnd);
     }
     this.toastr.info(`Đã đưa ${advice.sku} (${advice.product_name}) vào đơn hàng nháp.`);
   }
@@ -792,10 +838,14 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
       ? '[CHÚ Ý] Khách có dấu hiệu hủy/hoãn đơn trong hội thoại — kiểm tra kỹ trước khi chốt.'
       : '';
 
+    const fallbackItemSku =
+      fields['ITEM']?.status === 'FOUND' && fields['ITEM']?.normalized_value
+        ? String(fields['ITEM'].normalized_value)
+        : '';
     const items = m3.line_items || [];
     if (items.length > 0) {
       this.draftLines = items.map((item) => ({
-        sku: item.sku || '',
+        sku: item.sku || fallbackItemSku,
         variant_id: item.variant_id || null,
         category_code: item.category_code || null,
         raw_product_text: item.raw_product_text || item.ITEM || 'Sản phẩm áo VOIE',
@@ -810,7 +860,7 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
     } else {
       this.draftLines = [
         {
-          sku: '',
+          sku: fallbackItemSku,
           variant_id: null,
           category_code: null,
           raw_product_text: this.getFieldVal(fields['ITEM']) || '',
@@ -823,6 +873,12 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
           stock_warning: null
         }
       ];
+    }
+
+    for (const line of this.draftLines) {
+      if (line.sku) {
+        this.syncLineVariantAndPrice(line, !line.unit_price_vnd || line.unit_price_vnd <= 0);
+      }
     }
 
     if (extractedPhone) {
@@ -860,13 +916,12 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
     this.crmLookupTimer = setTimeout(() => {
       this.lookingUpCrm = true;
       this.customerService
-        .getCustomers(cleaned, 0, 1)
+        .lookupByPhone(cleaned)
         .pipe(takeUntil(this.destroy$))
         .subscribe({
           next: (res) => {
             this.lookingUpCrm = false;
-            const list = res.data?.content || [];
-            this.matchedCrmCustomer = list.length > 0 ? list[0] : null;
+            this.matchedCrmCustomer = res.data || null;
           },
           error: () => {
             this.lookingUpCrm = false;
@@ -890,6 +945,18 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
       this.draftPhone = this.matchedCrmCustomer.phone;
     }
     this.toastr.info('Đã điền thông tin từ hồ sơ khách quen CRM.');
+  }
+
+  getCrmTierLabel(tier?: string | null): string {
+    return getCustomerTierLabel(tier);
+  }
+
+  getCrmTierBadgeClass(tier?: string | null): string {
+    return getCustomerTierBadgeClass(tier);
+  }
+
+  isVipCrmCustomer(tier?: string | null): boolean {
+    return isVipCustomerTier(tier);
   }
 
   addEmptyOrderLine(): void {
@@ -917,12 +984,105 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
 
   onLineSkuSelected(line: EditableOrderLine, sku: string): void {
     line.sku = sku;
+    line.variant_id = null;
     const prod = this.catalogProducts.find((p) => p.sku === sku);
     if (prod) {
       line.raw_product_text = prod.name;
       line.category_code = prod.category_code;
       line.sku_status = 'FOUND';
+    } else if (!sku) {
+      line.category_code = null;
+      line.sku_status = 'MISSING';
     }
+    this.syncLineVariantAndPrice(line, true);
+  }
+
+  onLineAttributeChanged(line: EditableOrderLine): void {
+    this.syncLineVariantAndPrice(line, true);
+  }
+
+  onLineQuantityChanged(line: EditableOrderLine): void {
+    this.syncLineVariantAndPrice(line, false);
+  }
+
+  getLineColorSuggestions(line: EditableOrderLine): string[] {
+    const cleanSku = (line.sku || '').trim().toUpperCase();
+    const variants = cleanSku ? this.variantsBySku[cleanSku] : null;
+    if (variants && variants.length > 0) {
+      const activeColors = getActiveColorNamesForVariants(variants, this.catalogColors);
+      if (activeColors.length > 0) {
+        return activeColors;
+      }
+    }
+    return this.catalogColors.filter((c) => !c.ambiguous).map((c) => c.name);
+  }
+
+  getLineSizeSuggestions(line: EditableOrderLine): string[] {
+    const cleanSku = (line.sku || '').trim().toUpperCase();
+    const variants = cleanSku ? this.variantsBySku[cleanSku] : null;
+    if (variants && variants.length > 0) {
+      const activeSizes = getActiveSizesForVariants(variants);
+      if (activeSizes.length > 0) {
+        return activeSizes;
+      }
+    }
+    return ['S', 'M', 'L', 'XL', 'XXL', 'FREESIZE'];
+  }
+
+  private ensureSkuVariantsLoaded(sku: string, onReady: (variants: ProductVariantResponse[]) => void): void {
+    const cleanSku = (sku || '').trim().toUpperCase();
+    if (!cleanSku) {
+      onReady([]);
+      return;
+    }
+    if (this.variantsBySku[cleanSku]) {
+      onReady(this.variantsBySku[cleanSku]);
+      return;
+    }
+    this.catalogVariantService
+      .getVariantsBySku(cleanSku)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (res) => {
+          const list = res.data || [];
+          this.variantsBySku[cleanSku] = list;
+          onReady(list);
+        },
+        error: () => {
+          onReady([]);
+        }
+      });
+  }
+
+  private syncLineVariantAndPrice(line: EditableOrderLine, overwritePrice: boolean): void {
+    const cleanSku = (line.sku || '').trim().toUpperCase();
+    if (!cleanSku) {
+      line.variant_id = null;
+      if (overwritePrice) {
+        line.unit_price_vnd = null;
+      }
+      line.out_of_stock = false;
+      line.stock_warning = null;
+      return;
+    }
+    this.ensureSkuVariantsLoaded(cleanSku, (variants) => {
+      if ((line.sku || '').trim().toUpperCase() !== cleanSku) {
+        return;
+      }
+      const res = resolveOrderLineVariantMatch(
+        line.color,
+        line.size,
+        line.quantity,
+        variants,
+        this.catalogColors
+      );
+      line.variant_id = res.matchedVariant?.id ?? null;
+      line.out_of_stock = res.outOfStock;
+      line.stock_warning = res.stockWarning;
+      if (overwritePrice && res.suggestedPriceVnd != null) {
+        line.unit_price_vnd = res.suggestedPriceVnd;
+      }
+    });
   }
 
   get estimatedDraftTotalVnd(): number {

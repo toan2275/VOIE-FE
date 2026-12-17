@@ -561,3 +561,174 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ─── PAGINATION ─────────────────────────────────────────────── */
+.voie-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--voie-border-subtle, #f1f5f9);
+  font-size: 13px;
+  color: var(--voie-text-muted, #64748b);
+}
+
+.voie-pagination__info strong {
+  color: var(--voie-text, #0f172a);
+}
+
+.voie-pagination__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.voie-pagination__size {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  margin: 0;
+}
+
+.voie-pagination__select {
+  width: auto;
+  min-width: 58px;
+  padding: 4px 8px;
+  font-size: 12.5px;
+  height: auto;
+}
+
+.voie-pagination__pages {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.voie-page-btn {
+  min-width: 32px;
+  padding: 5px 10px;
+  background: var(--voie-surface-subtle, #f8fafc);
+  color: var(--voie-text-secondary, #334155);
+  border: 1px solid var(--voie-border, #e2e8f0);
+}
+
+.voie-page-btn:hover {
+  border-color: var(--voie-primary-soft-border, #c7d2fe);
+  color: var(--voie-primary, #4f46e5);
+}
+
+.voie-page-btn.is-active {
+  background: var(--voie-primary, #4f46e5);
+  border-color: var(--voie-primary, #4f46e5);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.voie-pagination__ellipsis {
+  padding: 0 4px;
+  color: var(--voie-text-faint, #94a3b8);
+}
+
+/* ─── PRODUCT & POST IMAGES ──────────────────────────────────── */
+.product-thumb {
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--voie-border, #e2e8f0);
+  display: inline-block;
+  vertical-align: middle;
+  background: var(--voie-surface-subtle, #f8fafc);
+}
+
+.product-thumb-placeholder {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  border: 1px dashed var(--voie-border, #cbd5e1);
+  background: var(--voie-surface-subtle, #f8fafc);
+  color: var(--voie-text-faint, #94a3b8);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+}
+
+.product-image-preview {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--voie-border, #e2e8f0);
+  background: var(--voie-surface-subtle, #f8fafc);
+}
+
+.product-image-preview img {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--voie-border, #e2e8f0);
+  flex-shrink: 0;
+}
+
+.product-image-preview__meta {
+  font-size: 12.5px;
+  color: var(--voie-text-muted, #64748b);
+  line-height: 1.45;
+}
+
+.post-cover-wrap {
+  margin-top: 10px;
+}
+
+.post-gallery {
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.post-cover-image {
+  width: 160px;
+  height: 160px;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid var(--voie-border, #e2e8f0);
+  display: block;
+  background: var(--voie-surface-subtle, #f8fafc);
+}
+
+.post-cover-image--compact {
+  width: 112px;
+  height: 112px;
+}
+
+.post-cover-image--thumb {
+  width: 72px;
+  height: 72px;
+}
+
+/* Compact sidebar pagination footer (Sale Posts & Workbench Conversations) */
+.zone-footer-pagination {
+  flex-shrink: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 14px;
+  border-top: 1px solid var(--voie-border-subtle);
+  background: var(--voie-surface-subtle);
+  font-size: 12px;
+  color: var(--voie-text-muted);
+}
+
+.pagination-btns {
+  display: flex;
+  gap: 6px;
+}

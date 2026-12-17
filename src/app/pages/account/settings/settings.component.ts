@@ -1,41 +1,86 @@
-import { Component } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Subject, forkJoin, takeUntil } from 'rxjs';
+import { HealthResponse, LlmStatusResponse } from '../../../dto/response/Health/HealthResponse';
+import { UiErrorState, emptyUiError, toUiError } from '../../../helper/catalog-utils';
 import { HealthService } from '../../../service/HealthService/health.service';
+import { LlmService } from '../../../service/LlmService/llm.service';
 import { ApiErrorService } from '../../../service/SystemService/api-error.service';
-import { ScaffoldEndpointItem, ScaffoldFeatureItem } from '../../../share/module-scaffold/module-scaffold.component';
+import { ToastrService } from '../../../service/SystemService/toastr.service';
+import { VoiePreferences, VoiePreferencesService } from '../../../service/SystemService/voie-preferences.service';
 
 @Component({
   selector: 'app-settings',
-  templateUrl: './settings.component.html'
+  templateUrl: './settings.component.html',
+  styleUrls: ['./settings.component.css']
 })
-export class SettingsComponent {
-  pingLoading = false;
-  pingResult = '';
-
-  readonly endpoints: ScaffoldEndpointItem[] = [
-    { method: 'GET', path: '/api/v1/health', purpose: 'Kiểm tra kết nối tới backend VOIE-BE', permission: 'Public' }
+export class SettingsComponent implements OnInit, OnDestroy {
+  readonly providerOptions: Array<{ value: VoiePreferences['llmProvider']; label: string }> = [
+    { value: 'auto', label: 'Tự động (theo cấu hình Backend)' },
+    { value: 'gemini', label: 'Google Gemini' },
+    { value: 'openai', label: 'OpenAI' }
   ];
 
-  readonly features: ScaffoldFeatureItem[] = [
-    { title: 'Cấu hình Engine M3 & LLM mặc định', description: 'Dùng engine M3_hybrid_ner_norm mặc định, tùy chọn provider Gemini/OpenAI và API key cục bộ.', phase: 'Skeleton' },
-    { title: 'Kiểm tra kết nối Backend', description: 'Xác minh endpoint BaseURL.API_URL và trạng thái hệ thống.', phase: 'Skeleton' }
-  ];
+  prefs: VoiePreferences;
+  pageError: UiErrorState = emptyUiError();
+  healthData: HealthResponse | null = null;
+  llmStatus: LlmStatusResponse | null = null;
+
+  private readonly destroy$ = new Subject<void>();
 
   constructor(
+    private preferencesService: VoiePreferencesService,
     private healthService: HealthService,
-    private apiError: ApiErrorService
-  ) {}
+    private llmService: LlmService,
+    private apiError: ApiErrorService,
+    private toastr: ToastrService
+  ) {
+    this.prefs = this.preferencesService.getPreferences();
+  }
 
-  onTestConnection(): void {
-    this.pingLoading = true;
-    this.healthService.getHealth().subscribe({
-      next: (res) => {
-        this.pingLoading = false;
-        this.pingResult = `GET /api/v1/health OK — service=${res.data?.service}, status=${res.data?.status}.`;
-      },
-      error: (err) => {
-        this.pingLoading = false;
-        this.pingResult = this.apiError.normalize(err, 'Không kết nối được /api/v1/health').message;
-      }
-    });
+  ngOnInit(): void {
+    this.loadSystemStatus();
+  }
+
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
+  }
+
+  loadSystemStatus(): void {
+    this.pageError = emptyUiError();
+
+    forkJoin({
+      health: this.healthService.getHealth(),
+      llm: this.llmService.getStatus()
+    })
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: ({ health, llm }) => {
+          this.healthData = health.data ?? null;
+          this.llmStatus = llm.data ?? null;
+        },
+        error: (err) => {
+          this.pageError = toUiError(
+            this.apiError.normalize(err, 'Không thể tải trạng thái Backend và cấu hình AI.')
+          );
+        }
+      });
+  }
+
+  savePreferences(): void {
+    this.prefs = {
+      defaultMethod: 'M3_hybrid_ner_norm',
+      defaultUseLlm: Boolean(this.prefs.defaultUseLlm),
+      llmProvider: this.prefs.llmProvider || 'auto',
+      llmModel: (this.prefs.llmModel || '').trim(),
+      llmApiKey: ''
+    };
+    this.preferencesService.savePreferences(this.prefs);
+    this.toastr.success('Đã lưu cài đặt AI', 'Tùy chọn mới sẽ tự động áp dụng cho Chốt đơn Pancake.');
+  }
+
+  resetPreferences(): void {
+    this.prefs = this.preferencesService.resetPreferences();
+    this.toastr.info('Đã khôi phục mặc định', 'Hệ thống quay về cấu hình mặc định ban đầu.');
   }
 }
