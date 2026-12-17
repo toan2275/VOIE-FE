@@ -9,6 +9,7 @@ import {
   ProductResponse,
   SizeResponse
 } from '../../dto/response/Catalog/CatalogResponse';
+import { ProductVariantResponse } from '../../dto/response/Catalog/VariantResponse';
 import {
   DraftOrderItemResponse,
   DraftOrderResponse
@@ -20,10 +21,12 @@ import {
   UiErrorState,
   emptyUiError,
   formatVnd,
+  resolveOrderLineVariantMatch,
   toUiError
 } from '../../helper/catalog-utils';
 import { AuthService } from '../../service/AuthService/auth-service.service';
 import { CatalogService } from '../../service/CatalogService/catalog.service';
+import { CatalogVariantService } from '../../service/CatalogVariantService/catalog-variant.service';
 import { ConversationInboxService } from '../../service/ConversationService/conversation-inbox.service';
 import { DraftOrderService } from '../../service/DraftOrderService/draft-order.service';
 import { ApiErrorService } from '../../service/SystemService/api-error.service';
@@ -38,6 +41,7 @@ interface EditableOrderItemForm {
   size: string;
   quantity: number | null;
   unit_price_vnd: number | null;
+  stock_warning?: string | null;
 }
 
 interface EditableOrderForm {
@@ -73,6 +77,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
   catalogProducts: ProductResponse[] = [];
   catalogColors: ColorResponse[] = [];
   catalogSizes: SizeResponse[] = [];
+  variantsBySku: Record<string, ProductVariantResponse[]> = {};
 
   selectedOrder: DraftOrderResponse | null = null;
   editMode = false;
@@ -90,6 +95,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
   constructor(
     private draftOrderService: DraftOrderService,
     private catalogService: CatalogService,
+    private catalogVariantService: CatalogVariantService,
     private authService: AuthService,
     private conversationInboxService: ConversationInboxService,
     private apiError: ApiErrorService,
@@ -192,6 +198,12 @@ export class OrdersComponent implements OnInit, OnDestroy {
     };
     if (this.editForm.items.length === 0) {
       this.addEditItem();
+    } else {
+      for (const item of this.editForm.items) {
+        if (item.sku) {
+          this.syncEditItemVariantAndPrice(item, item.unit_price_vnd == null || item.unit_price_vnd <= 0);
+        }
+      }
     }
     this.editMode = true;
   }
@@ -227,12 +239,77 @@ export class OrdersComponent implements OnInit, OnDestroy {
 
   onEditItemSkuChange(item: EditableOrderItemForm, sku: string): void {
     item.sku = sku;
+    item.variant_id = null;
     const product = this.catalogProducts.find((p) => p.sku === sku);
     if (product) {
       item.raw_product_text = product.name;
       item.category_code = product.category_code || null;
-      item.variant_id = null;
+    } else if (!sku) {
+      item.category_code = null;
     }
+    this.syncEditItemVariantAndPrice(item, true);
+  }
+
+  onEditItemAttributeChange(item: EditableOrderItemForm): void {
+    this.syncEditItemVariantAndPrice(item, true);
+  }
+
+  onEditItemQuantityChange(item: EditableOrderItemForm): void {
+    this.syncEditItemVariantAndPrice(item, false);
+  }
+
+  private ensureVariantsLoaded(sku: string, onReady: (variants: ProductVariantResponse[]) => void): void {
+    const cleanSku = (sku || '').trim().toUpperCase();
+    if (!cleanSku) {
+      onReady([]);
+      return;
+    }
+    if (this.variantsBySku[cleanSku]) {
+      onReady(this.variantsBySku[cleanSku]);
+      return;
+    }
+    this.catalogVariantService
+      .getVariantsBySku(cleanSku)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (res) => {
+          const list = res.data || [];
+          this.variantsBySku[cleanSku] = list;
+          onReady(list);
+        },
+        error: () => {
+          onReady([]);
+        }
+      });
+  }
+
+  private syncEditItemVariantAndPrice(item: EditableOrderItemForm, overwritePrice: boolean): void {
+    const cleanSku = (item.sku || '').trim().toUpperCase();
+    if (!cleanSku) {
+      item.variant_id = null;
+      item.stock_warning = null;
+      if (overwritePrice) {
+        item.unit_price_vnd = null;
+      }
+      return;
+    }
+    this.ensureVariantsLoaded(cleanSku, (variants) => {
+      if ((item.sku || '').trim().toUpperCase() !== cleanSku) {
+        return;
+      }
+      const res = resolveOrderLineVariantMatch(
+        item.color,
+        item.size,
+        item.quantity,
+        variants,
+        this.catalogColors
+      );
+      item.variant_id = res.matchedVariant?.id ?? null;
+      item.stock_warning = res.stockWarning;
+      if (overwritePrice && res.suggestedPriceVnd != null) {
+        item.unit_price_vnd = res.suggestedPriceVnd;
+      }
+    });
   }
 
   get estimatedEditTotalVnd(): number {

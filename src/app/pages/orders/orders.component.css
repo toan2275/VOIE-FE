@@ -208,6 +208,12 @@
   height: 36px;
 }
 
+.edit-item-warn {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--voie-soft-danger-text, #dc2626);
+}
+
 @media (max-width: 640px) {
   .order-info-grid,
   .edit-item-row,
