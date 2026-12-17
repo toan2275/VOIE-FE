@@ -40,6 +40,7 @@ import { HeaderComponent } from './share/layout/header/header.component';
 import { SidebarComponent } from './share/layout/sidebar/sidebar.component';
 import { ModalDialogComponent } from './share/modal-dialog/modal-dialog.component';
 import { ModuleScaffoldComponent } from './share/module-scaffold/module-scaffold.component';
+import { PaginationComponent } from './share/pagination/pagination.component';
 import { ThemeSwitcherComponent } from './share/theme-switcher/theme-switcher.component';
 import { ToastrComponent } from './share/toastr/toastr.component';
 
@@ -74,6 +75,7 @@ import { ToastrComponent } from './share/toastr/toastr.component';
     FooterComponent,
     ModalDialogComponent,
     ErrorBannerComponent,
+    PaginationComponent,
     ModuleScaffoldComponent,
     ThemeSwitcherComponent,
     ToastrComponent

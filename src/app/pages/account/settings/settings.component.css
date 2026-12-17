@@ -1,0 +1,29 @@
+.settings-title-icon {
+  color: var(--voie-primary);
+  margin-right: 6px;
+}
+
+.settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.settings-note-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--voie-radius-md);
+  background: var(--voie-primary-soft);
+  border: 1px solid var(--voie-primary-soft-border);
+  color: var(--voie-primary-text);
+  font-size: 13px;
+}
+
+.settings-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 8px;
+}

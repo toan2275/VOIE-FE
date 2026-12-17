@@ -6,9 +6,6 @@
           <i class="fa-solid fa-address-book customers-title-icon" aria-hidden="true"></i>
           Khách hàng (CRM)
         </h2>
-        <p class="voie-page-subtitle">
-          Danh bạ khách hàng theo số điện thoại, phân hạng thành viên và lịch sử số đơn đã chốt.
-        </p>
       </div>
     </div>
 
@@ -82,7 +79,7 @@
             </td>
             <td>{{ c.default_address || '—' }}</td>
             <td class="col-center">
-              <span class="badge" [ngClass]="getTierBadgeClass(c.tier)">{{ c.tier }}</span>
+              <span class="badge" [ngClass]="getTierBadgeClass(c.tier)">{{ getTierLabel(c.tier) }}</span>
             </td>
             <td class="col-center tabular-nums"><strong>{{ c.total_orders }}</strong></td>
             <td>{{ c.note || '—' }}</td>
@@ -93,6 +90,17 @@
         </tbody>
       </table>
     </div>
+
+    <app-pagination
+      *ngIf="!loading && totalElements > 0"
+      [page]="page"
+      [pageSize]="size"
+      [totalElements]="totalElements"
+      [pageSizeOptions]="pageSizeOptions"
+      itemLabel="khách hàng"
+      (pageChange)="onPageChange($event)"
+      (pageSizeChange)="onPageSizeChange($event)">
+    </app-pagination>
   </section>
 </div>
 
@@ -136,10 +144,7 @@
         <div class="form-group">
           <label class="form-label">Hạng khách hàng</label>
           <select class="form-control" [(ngModel)]="formModel.tier">
-            <option value="STANDARD">STANDARD</option>
-            <option value="RETURNING">RETURNING</option>
-            <option value="VIP">VIP</option>
-            <option value="RISK">RISK</option>
+            <option *ngFor="let opt of tierOptions" [value]="opt.value">{{ opt.label }}</option>
           </select>
         </div>
       </div>

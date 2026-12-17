@@ -34,19 +34,10 @@
             <span>{{ channelStatus?.facebook_connected ? 'Đã kết nối Facebook' : 'Cửa hàng nội bộ' }}</span>
           </span>
         </div>
-
-        <p class="voie-page-subtitle">
-          Quản lý bài viết bán hàng, phản hồi bình luận khách hàng và lên đơn trực tiếp.
-        </p>
       </div>
     </div>
 
     <div class="voie-page-actions">
-      <a routerLink="/shop" class="btn btn-outline btn-sm">
-        <i class="fa-solid fa-store" aria-hidden="true"></i>
-        <span>Trang bán hàng</span>
-      </a>
-
       <button
         *ngIf="canWritePost || canManageChannels"
         type="button"
@@ -230,11 +221,27 @@
         </ng-container>
       </div>
 
-      <footer *ngIf="totalPostsPages > 1" class="zone-footer-pagination">
-        <span class="tabular-nums">Trang {{ postsPage + 1 }}/{{ totalPostsPages }}</span>
+      <footer *ngIf="totalPosts > 0" class="zone-footer-pagination">
+        <span class="tabular-nums">Trang {{ postsPage + 1 }} / {{ totalPostsPages }}</span>
         <div class="pagination-btns">
-          <button type="button" class="btn btn-outline btn-xs" (click)="goToPostsPage(postsPage - 1)" [disabled]="postsPage === 0">Trước</button>
-          <button type="button" class="btn btn-outline btn-xs" (click)="goToPostsPage(postsPage + 1)" [disabled]="postsPage + 1 >= totalPostsPages">Sau</button>
+          <button
+            type="button"
+            class="btn btn-outline btn-xs"
+            (click)="goToPostsPage(postsPage - 1)"
+            [disabled]="postsPage === 0"
+            title="Trang trước"
+            aria-label="Trang trước">
+            &lt;&lt;
+          </button>
+          <button
+            type="button"
+            class="btn btn-outline btn-xs"
+            (click)="goToPostsPage(postsPage + 1)"
+            [disabled]="postsPage + 1 >= totalPostsPages"
+            title="Trang sau"
+            aria-label="Trang sau">
+            &gt;&gt;
+          </button>
         </div>
       </footer>
     </aside>
@@ -286,6 +293,15 @@
           <p class="preview-content" [class.is-expanded]="postContentExpanded">
             {{ selectedPost.content }}
           </p>
+
+          <div class="post-gallery" *ngIf="getPostImages(selectedPost).length > 0">
+            <img
+              *ngFor="let imgUrl of getPostImages(selectedPost)"
+              [src]="imgUrl"
+              [alt]="selectedPost.title"
+              class="post-cover-image post-cover-image--compact"
+              loading="lazy" />
+          </div>
 
           <div class="preview-toggles-row">
             <button
@@ -611,22 +627,30 @@
 
     <div class="form-row-2">
       <div class="form-group">
-        <label class="form-label" for="post-code">Mã bài đăng (tự sinh nếu bỏ trống)</label>
-        <input id="post-code" type="text" class="form-control mono-code" formControlName="post_code" placeholder="Để trống để hệ thống tự sinh" />
+        <label class="form-label" for="post-code">Mã bài đăng</label>
+        <input id="post-code" type="text" class="form-control mono-code readonly-sku-input" formControlName="post_code" readonly />
       </div>
 
       <div class="form-group">
         <label class="form-label" for="post-platform">Nền tảng <span class="req">*</span></label>
-        <select id="post-platform" class="form-control" formControlName="platform">
-          <option *ngFor="let pf of platforms" [value]="pf">{{ getPlatformLabel(pf) }} ({{ pf }})</option>
+        <select
+          id="post-platform"
+          class="form-control"
+          formControlName="platform"
+          (change)="onPostPlatformChange(postForm.get('platform')?.value)">
+          <option *ngFor="let pf of platforms" [value]="pf">{{ getPlatformLabel(pf) }}</option>
         </select>
       </div>
     </div>
 
-    <div class="form-row-2">
+    <div [class.form-row-2]="isFacebookPlatform">
       <div class="form-group">
-        <label class="form-label" for="post-sku">Sản phẩm Catalog (SKU)</label>
-        <select id="post-sku" class="form-control" formControlName="product_sku">
+        <label class="form-label" for="post-sku">Sản phẩm trong Catalog</label>
+        <select
+          id="post-sku"
+          class="form-control"
+          formControlName="product_sku"
+          (change)="onPostSkuChange(postForm.get('product_sku')?.value)">
           <option value="">-- Không gắn SKU cố định --</option>
           <option *ngFor="let prod of catalogProducts" [value]="prod.sku">
             {{ prod.sku }} — {{ prod.name }}
@@ -634,9 +658,28 @@
         </select>
       </div>
 
-      <div class="form-group">
-        <label class="form-label" for="post-ext-id">Facebook External Post ID</label>
-        <input id="post-ext-id" type="text" class="form-control mono-code" formControlName="external_post_id" placeholder="ID bài viết có sẵn trên Fanpage (tùy chọn)" />
+      <div class="form-group" *ngIf="isFacebookPlatform">
+        <label class="form-label" for="post-ext-id">ID bài viết Facebook</label>
+        <input
+          id="post-ext-id"
+          type="text"
+          class="form-control mono-code"
+          formControlName="external_post_id"
+          placeholder="ID bài viết trên Fanpage (tùy chọn)" />
+      </div>
+    </div>
+
+    <div class="product-image-preview" *ngIf="postModalPreviewImages.length > 0">
+      <div class="post-gallery">
+        <img
+          *ngFor="let imgUrl of postModalPreviewImages"
+          [src]="imgUrl"
+          alt="Ảnh áo theo màu từ Catalog"
+          class="post-cover-image post-cover-image--thumb" />
+      </div>
+      <div class="product-image-preview__meta">
+        <strong>Ảnh sản phẩm theo màu ({{ postModalPreviewImages.length }} màu)</strong>
+        <div>Mỗi màu chỉ hiển thị 1 ảnh duy nhất, không lặp theo size.</div>
       </div>
     </div>
 
@@ -665,25 +708,25 @@
       <div class="form-group">
         <label class="form-label" for="post-status">Trạng thái <span class="req">*</span></label>
         <select id="post-status" class="form-control" formControlName="status">
-          <option *ngFor="let st of statuses" [value]="st">{{ getPostStatusLabel(st) }} ({{ st }})</option>
+          <option *ngFor="let st of statuses" [value]="st">{{ getPostStatusLabel(st) }}</option>
         </select>
       </div>
     </div>
 
     <div class="form-switch-row">
       <label
-        class="checkbox-inline"
-        *ngIf="!editingPost && postForm.get('platform')?.value !== 'INTERNAL' && !postForm.get('external_post_id')?.value">
+        class="checkbox-label"
+        *ngIf="!editingPost && isFacebookPlatform && !postForm.get('external_post_id')?.value">
         <input type="checkbox" formControlName="publish_to_facebook" />
         <span>Đăng trực tiếp bài viết này lên Facebook Fanpage qua Graph API</span>
       </label>
 
-      <label class="checkbox-inline">
+      <label class="checkbox-label">
         <input type="checkbox" formControlName="auto_reply_enabled" />
         <span>Bật tự động soạn câu trả lời AI khi có bình luận mới</span>
       </label>
 
-      <label class="checkbox-inline">
+      <label class="checkbox-label">
         <input type="checkbox" formControlName="auto_create_order_enabled" />
         <span>Tự động tạo / gộp đơn nháp cho bình luận chốt đơn</span>
       </label>
