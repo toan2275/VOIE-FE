@@ -294,6 +294,24 @@
             {{ selectedPost.content }}
           </p>
 
+          <div *ngIf="selectedPost.product_sku" class="preview-variants-strip">
+            <span class="variants-strip-label">
+              <i class="fa-solid fa-layer-group" aria-hidden="true"></i>
+              Biến thể mở bán:
+            </span>
+            <ng-container *ngIf="!loadingSelectedPostVariants; else loadingVarTpl">
+              <span *ngIf="getSelectedPostVariantLabels().length === 0" class="badge badge-danger">
+                Chưa có biến thể mở bán
+              </span>
+              <span *ngFor="let label of getSelectedPostVariantLabels()" class="variant-mini-pill">
+                {{ label }}
+              </span>
+            </ng-container>
+            <ng-template #loadingVarTpl>
+              <span class="subtle-note">Đang tải...</span>
+            </ng-template>
+          </div>
+
           <div class="post-gallery" *ngIf="getPostImages(selectedPost).length > 0">
             <img
               *ngFor="let imgUrl of getPostImages(selectedPost)"
@@ -396,6 +414,10 @@
               <div class="cmt-item-tags">
                 <span class="badge" [ngClass]="getIntentBadgeClass(c.intent)">
                   {{ getIntentLabel(c.intent) }}
+                </span>
+                <span *ngIf="getCommentVariantIssue(c).unavailable" class="badge badge-danger">
+                  <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+                  Biến thể không có
                 </span>
                 <span *ngIf="c.draft_order_code" class="badge badge-indigo mono-code">
                   <i class="fa-solid fa-file-invoice" aria-hidden="true"></i>
@@ -501,12 +523,26 @@
           <div
             class="guidance-callout"
             [class.is-ok]="getExtractionCompletenessLabel(selectedComment).isComplete"
-            [class.is-warn]="!getExtractionCompletenessLabel(selectedComment).isComplete">
+            [class.is-danger]="getExtractionCompletenessLabel(selectedComment).isError"
+            [class.is-warn]="!getExtractionCompletenessLabel(selectedComment).isComplete && !getExtractionCompletenessLabel(selectedComment).isError">
             <i
               class="fa-solid"
-              [ngClass]="getExtractionCompletenessLabel(selectedComment).isComplete ? 'fa-circle-check' : 'fa-lightbulb'"
+              [ngClass]="
+                getExtractionCompletenessLabel(selectedComment).isError
+                  ? 'fa-triangle-exclamation'
+                  : getExtractionCompletenessLabel(selectedComment).isComplete
+                    ? 'fa-circle-check'
+                    : 'fa-lightbulb'
+              "
               aria-hidden="true"></i>
-            <span>{{ getExtractionCompletenessLabel(selectedComment).label }}</span>
+            <div class="guidance-body">
+              <span>{{ getExtractionCompletenessLabel(selectedComment).label }}</span>
+              <div
+                *ngIf="getCommentVariantIssue(selectedComment).unavailable && getCommentVariantIssue(selectedComment).availableLabels.length > 0"
+                class="guidance-variants-hint">
+                Phân loại mở bán: {{ getCommentVariantIssue(selectedComment).availableLabels.join(', ') }}
+              </div>
+            </div>
           </div>
         </div>
 
@@ -529,7 +565,8 @@
                 *ngIf="canCreateOrder"
                 type="button"
                 class="btn btn-primary btn-sm"
-                [disabled]="creatingOrderForCommentId === selectedComment.id"
+                [disabled]="creatingOrderForCommentId === selectedComment.id || getCommentVariantIssue(selectedComment).unavailable"
+                [title]="getCommentVariantIssue(selectedComment).unavailable ? (getCommentVariantIssue(selectedComment).reason || 'Biến thể khách đặt không có trong kho mở bán') : 'Tạo đơn hàng nháp từ bình luận'"
                 (click)="createDraftOrder(selectedComment)">
                 <i class="fa-solid" [ngClass]="creatingOrderForCommentId === selectedComment.id ? 'fa-spinner fa-spin' : 'fa-cart-plus'" aria-hidden="true"></i>
                 <span>Tạo đơn nháp</span>

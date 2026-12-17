@@ -6,7 +6,8 @@ import {
   CreateSalePostRequest,
   UpdateSalePostRequest
 } from '../../dto/request/Post/SalePostRequest';
-import { ProductResponse } from '../../dto/response/Catalog/CatalogResponse';
+import { ColorResponse, ProductResponse } from '../../dto/response/Catalog/CatalogResponse';
+import { ProductVariantResponse } from '../../dto/response/Catalog/VariantResponse';
 import {
   ChannelStatusSummaryResponse,
   PostCommentResponse,
@@ -15,9 +16,11 @@ import {
 import {
   DEFAULT_CATALOG_PAGE_SIZE,
   UiErrorState,
+  checkSelectionAgainstVariants,
   collectUniqueColorImages,
   computeNextPostCode,
   emptyUiError,
+  formatActiveVariantLabels,
   formatVnd,
   resolvePostImages,
   toUiError
@@ -78,6 +81,10 @@ export class SalePostsComponent implements OnInit, OnDestroy {
   selectedComment: PostCommentResponse | null = null;
   postContentExpanded = false;
   catalogProducts: ProductResponse[] = [];
+  catalogColors: ColorResponse[] = [];
+  selectedPostVariants: ProductVariantResponse[] = [];
+  loadingSelectedPostVariants = false;
+  loadedVariantsSku: string | null = null;
 
   // Comments panel state
   loadingComments = false;
@@ -152,6 +159,7 @@ export class SalePostsComponent implements OnInit, OnDestroy {
 
     this.loadChannelStatus();
     this.loadCatalogProducts();
+    this.loadCatalogColors();
     this.loadPosts(true);
 
     this.salePostService.syncEvents$
@@ -210,6 +218,44 @@ export class SalePostsComponent implements OnInit, OnDestroy {
       },
       error: () => {
         this.catalogProducts = [];
+      }
+    });
+  }
+
+  loadCatalogColors(): void {
+    this.catalogService.getOverview().subscribe({
+      next: (res) => {
+        this.catalogColors = res.data?.colors ?? [];
+      },
+      error: () => void 0
+    });
+  }
+
+  loadSelectedPostVariants(sku: string | null | undefined): void {
+    const cleanSku = (sku || '').trim();
+    if (!cleanSku) {
+      this.selectedPostVariants = [];
+      this.loadedVariantsSku = null;
+      this.loadingSelectedPostVariants = false;
+      return;
+    }
+    this.loadingSelectedPostVariants = true;
+    this.catalogVariantService.getVariantsBySku(cleanSku).subscribe({
+      next: (res) => {
+        if (this.selectedPost?.product_sku !== cleanSku) {
+          return;
+        }
+        this.loadingSelectedPostVariants = false;
+        this.selectedPostVariants = res.data ?? [];
+        this.loadedVariantsSku = cleanSku;
+      },
+      error: () => {
+        if (this.selectedPost?.product_sku !== cleanSku) {
+          return;
+        }
+        this.loadingSelectedPostVariants = false;
+        this.selectedPostVariants = [];
+        this.loadedVariantsSku = cleanSku;
       }
     });
   }
@@ -276,6 +322,7 @@ export class SalePostsComponent implements OnInit, OnDestroy {
     this.selectedComment = null;
     this.postContentExpanded = false;
     this.commentsPage = 0;
+    this.loadSelectedPostVariants(post.product_sku);
     this.loadComments();
   }
 
@@ -587,6 +634,7 @@ export class SalePostsComponent implements OnInit, OnDestroy {
           this.toastr.success('Đã cập nhật bài đăng bán áo.');
           if (res.data && this.selectedPost?.id === res.data.id) {
             this.selectedPost = res.data;
+            this.loadSelectedPostVariants(res.data.product_sku);
           }
           this.loadPosts(false);
         },
@@ -785,6 +833,11 @@ export class SalePostsComponent implements OnInit, OnDestroy {
     if (!this.selectedPost) {
       return;
     }
+    const variantIssue = this.getCommentVariantIssue(comment);
+    if (variantIssue.unavailable) {
+      this.toastr.warning(variantIssue.reason || 'Phân loại màu/size khách đặt không có trong biến thể mở bán.');
+      return;
+    }
     this.creatingOrderForCommentId = comment.id;
     this.salePostService.createDraftOrderFromComment(this.selectedPost.id, comment.id).subscribe({
       next: (res) => {
@@ -929,11 +982,81 @@ export class SalePostsComponent implements OnInit, OnDestroy {
     return String(val);
   }
 
+  readExtractedStringArray(comment: PostCommentResponse, key: string): string[] {
+    const val = comment.extracted_fields?.[key];
+    if (!Array.isArray(val)) {
+      return [];
+    }
+    return val.map((item) => String(item)).filter((item) => Boolean(item && item.trim()));
+  }
+
+  getSelectedPostVariantLabels(): string[] {
+    return formatActiveVariantLabels(this.selectedPostVariants, this.catalogColors, 12);
+  }
+
+  getCommentVariantIssue(comment: PostCommentResponse): {
+    unavailable: boolean;
+    reason: string | null;
+    availableLabels: string[];
+  } {
+    if (comment.extracted_fields?.['variant_unavailable'] === true) {
+      const reason = this.readExtractedString(comment, 'variant_unavailable_reason');
+      const extractedAvailable = this.readExtractedStringArray(comment, 'available_variants');
+      const fallbackAvailable =
+        this.selectedPost?.product_sku && this.loadedVariantsSku === this.selectedPost.product_sku
+          ? this.getSelectedPostVariantLabels()
+          : [];
+      return {
+        unavailable: true,
+        reason: reason || 'Phân loại màu/size khách đặt hiện không có trong biến thể đang mở bán.',
+        availableLabels: extractedAvailable.length > 0 ? extractedAvailable : fallbackAvailable
+      };
+    }
+
+    if (
+      !comment.draft_order_code &&
+      comment.intent === 'ORDER_INTENT' &&
+      this.selectedPost?.product_sku &&
+      this.loadedVariantsSku === this.selectedPost.product_sku
+    ) {
+      const liveCheck = checkSelectionAgainstVariants(
+        this.readExtractedString(comment, 'color'),
+        this.readExtractedString(comment, 'size'),
+        this.selectedPostVariants,
+        this.catalogColors
+      );
+      if (!liveCheck.available) {
+        return {
+          unavailable: true,
+          reason: liveCheck.reason,
+          availableLabels: this.getSelectedPostVariantLabels()
+        };
+      }
+    }
+
+    return { unavailable: false, reason: null, availableLabels: [] };
+  }
+
   isInheritedFromPost(comment: PostCommentResponse): boolean {
     return comment.extracted_fields?.['inherited_from_post'] === true;
   }
 
-  getExtractionCompletenessLabel(comment: PostCommentResponse): { label: string; isComplete: boolean } {
+  getExtractionCompletenessLabel(comment: PostCommentResponse): {
+    label: string;
+    isComplete: boolean;
+    isError?: boolean;
+  } {
+    const variantIssue = this.getCommentVariantIssue(comment);
+    if (variantIssue.unavailable) {
+      return {
+        label:
+          variantIssue.reason ||
+          'Khách chọn màu/size không có trong biến thể đang mở bán — không thể tạo đơn nháp.',
+        isComplete: false,
+        isError: true
+      };
+    }
+
     const hasProduct = Boolean(this.readExtractedString(comment, 'sku') || this.readExtractedString(comment, 'item'));
     const hasPhone = Boolean(this.readExtractedString(comment, 'phone'));
     const hasAddress = Boolean(this.readExtractedString(comment, 'shipping_address'));

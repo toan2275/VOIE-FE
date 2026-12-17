@@ -129,6 +129,37 @@
             <h2 class="post-detail-title">{{ selectedPost.title }}</h2>
             <p class="post-detail-content">{{ selectedPost.content }}</p>
 
+            <div class="post-variants-box" *ngIf="selectedPost.product_sku">
+              <div class="post-variants-head">
+                <i class="fa-solid fa-layer-group" aria-hidden="true"></i>
+                <span>Phân loại đang mở bán</span>
+                <span *ngIf="loadingVariants" class="variants-loading">
+                  <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Đang kiểm tra...
+                </span>
+              </div>
+
+              <div *ngIf="!loadingVariants && activeSelectedVariants.length === 0" class="variant-empty-alert">
+                <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+                <span>Sản phẩm này hiện chưa có biến thể màu/size nào đang mở bán.</span>
+              </div>
+
+              <div *ngIf="!loadingVariants && activeSelectedVariants.length > 0" class="variant-chips-wrap">
+                <button
+                  *ngFor="let v of activeSelectedVariants"
+                  type="button"
+                  class="variant-select-chip"
+                  [class.is-out]="(v.stock_quantity ?? 0) <= 0"
+                  [disabled]="(v.stock_quantity ?? 0) <= 0"
+                  (click)="pickVariantIntoComment(v)"
+                  [title]="(v.stock_quantity ?? 0) > 0 ? 'Bấm để điền nhanh màu & size vào bình luận' : 'Phân loại tạm hết hàng'">
+                  <span class="chip-name">{{ getVariantDisplayColor(v.color_code) }} &middot; {{ v.size_code }}</span>
+                  <span class="chip-stock tabular-nums">
+                    {{ (v.stock_quantity ?? 0) > 0 ? 'Còn ' + v.stock_quantity : 'Hết' }}
+                  </span>
+                </button>
+              </div>
+            </div>
+
             <div class="post-gallery" *ngIf="getPostImages(selectedPost).length > 0">
               <img
                 *ngFor="let imgUrl of getPostImages(selectedPost)"
@@ -200,6 +231,11 @@
             <div *ngIf="lastSubmittedSuccess" class="submit-success-banner">
               <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
               <span>{{ lastSubmittedSuccess }}</span>
+            </div>
+
+            <div *ngIf="lastSubmittedWarning" class="submit-warning-banner">
+              <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+              <span>{{ lastSubmittedWarning }}</span>
             </div>
           </form>
 

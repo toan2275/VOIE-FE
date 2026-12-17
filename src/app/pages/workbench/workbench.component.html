@@ -538,20 +538,32 @@
                 <input
                   type="text"
                   class="form-control form-control-compact"
+                  [attr.list]="'wb-line-colors-' + idx"
                   placeholder="Màu sắc"
-                  [(ngModel)]="line.color" />
+                  [ngModel]="line.color"
+                  (ngModelChange)="line.color = $event; onLineAttributeChanged(line)" />
                 <input
                   type="text"
                   class="form-control form-control-compact"
+                  [attr.list]="'wb-line-sizes-' + idx"
                   placeholder="Size"
-                  [(ngModel)]="line.size" />
+                  [ngModel]="line.size"
+                  (ngModelChange)="line.size = $event; onLineAttributeChanged(line)" />
                 <input
                   type="number"
                   min="1"
                   class="form-control form-control-compact"
                   placeholder="SL"
-                  [(ngModel)]="line.quantity" />
+                  [ngModel]="line.quantity"
+                  (ngModelChange)="line.quantity = $event; onLineQuantityChanged(line)" />
               </div>
+
+              <datalist [id]="'wb-line-colors-' + idx">
+                <option *ngFor="let cName of getLineColorSuggestions(line)" [value]="cName"></option>
+              </datalist>
+              <datalist [id]="'wb-line-sizes-' + idx">
+                <option *ngFor="let sCode of getLineSizeSuggestions(line)" [value]="sCode"></option>
+              </datalist>
 
               <div class="line-price-row">
                 <span class="price-label">Đơn giá (VNĐ):</span>
@@ -560,7 +572,7 @@
                   min="0"
                   step="1000"
                   class="form-control form-control-compact price-input"
-                  placeholder="0"
+                  placeholder="Tự điền theo SKU / biến thể"
                   [(ngModel)]="line.unit_price_vnd" />
               </div>
 

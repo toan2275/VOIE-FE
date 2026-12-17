@@ -419,7 +419,8 @@
                     type="text"
                     class="form-control"
                     list="order-edit-colors"
-                    [(ngModel)]="item.color"
+                    [ngModel]="item.color"
+                    (ngModelChange)="item.color = $event; onEditItemAttributeChange(item)"
                     placeholder="Đen / Trắng / Be..." />
                 </div>
                 <div class="form-group">
@@ -428,7 +429,8 @@
                     type="text"
                     class="form-control"
                     list="order-edit-sizes"
-                    [(ngModel)]="item.size"
+                    [ngModel]="item.size"
+                    (ngModelChange)="item.size = $event; onEditItemAttributeChange(item)"
                     placeholder="S / M / L / XL..." />
                 </div>
                 <div class="form-group">
@@ -437,7 +439,8 @@
                     type="number"
                     min="1"
                     class="form-control"
-                    [(ngModel)]="item.quantity" />
+                    [ngModel]="item.quantity"
+                    (ngModelChange)="item.quantity = $event; onEditItemQuantityChange(item)" />
                 </div>
                 <div class="form-group">
                   <label class="form-label">Đơn giá (VNĐ)</label>
@@ -449,6 +452,9 @@
                     [(ngModel)]="item.unit_price_vnd"
                     placeholder="Tự lấy theo phân loại" />
                 </div>
+              </div>
+              <div *ngIf="item.stock_warning" class="edit-item-warn">
+                {{ item.stock_warning }}
               </div>
             </div>
           </div>
