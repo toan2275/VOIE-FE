@@ -237,6 +237,82 @@
   white-space: pre-line;
 }
 
+.post-variants-box {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--voie-surface-subtle);
+  border: 1px solid var(--voie-border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.post-variants-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--voie-text-secondary);
+}
+
+.variants-loading {
+  margin-left: auto;
+  font-weight: 500;
+  color: var(--voie-text-muted);
+}
+
+.variant-empty-alert {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  font-weight: 600;
+  background: var(--voie-soft-danger-bg);
+  color: var(--voie-soft-danger-text);
+  border: 1px solid var(--voie-soft-danger-border);
+}
+
+.variant-chips-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.variant-select-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--voie-surface);
+  color: var(--voie-text);
+  border: 1px solid var(--voie-border);
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.variant-select-chip:hover:not(:disabled) {
+  border-color: var(--voie-primary);
+  background: var(--voie-primary-soft);
+  color: var(--voie-primary-text);
+}
+
+.variant-select-chip.is-out {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.variant-select-chip .chip-stock {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--voie-text-muted);
+}
+
 .customer-comment-form {
   padding: 16px 20px;
   background: var(--voie-surface-subtle);
@@ -304,6 +380,20 @@
   font-size: 13px;
   display: flex;
   align-items: center;
+  gap: 8px;
+}
+
+.submit-warning-banner {
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: var(--voie-soft-danger-bg);
+  color: var(--voie-soft-danger-text);
+  border: 1px solid var(--voie-soft-danger-border);
+  font-size: 13px;
+  line-height: 1.45;
+  display: flex;
+  align-items: flex-start;
   gap: 8px;
 }
 

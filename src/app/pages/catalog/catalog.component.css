@@ -174,22 +174,6 @@
   justify-content: center;
 }
 
-.catalog-pagination {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 18px;
-  border-top: 1px solid var(--voie-border-subtle);
-  font-size: 13px;
-  color: var(--voie-text-muted);
-}
-
-.pagination-controls {
-  display: flex;
-  gap: 8px;
-}
-
 .selected-aliases-box {
   display: flex;
   flex-wrap: wrap;

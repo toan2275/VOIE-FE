@@ -7,9 +7,6 @@
       </div>
       <div>
         <h2 class="voie-page-title">Chốt đơn Pancake</h2>
-        <p class="voie-page-subtitle">
-          Quản lý hội thoại đa kênh, tư vấn khách hàng và lên đơn trực tiếp.
-        </p>
       </div>
     </div>
 
@@ -175,6 +172,30 @@
           </div>
         </button>
       </div>
+
+      <footer *ngIf="totalConversations > 0" class="zone-footer-pagination">
+        <span class="tabular-nums">Trang {{ conversationsPage + 1 }} / {{ totalConversationsPages }}</span>
+        <div class="pagination-btns">
+          <button
+            type="button"
+            class="btn btn-outline btn-xs"
+            (click)="goToConversationsPage(conversationsPage - 1)"
+            [disabled]="conversationsPage === 0"
+            title="Trang trước"
+            aria-label="Trang trước">
+            &lt;&lt;
+          </button>
+          <button
+            type="button"
+            class="btn btn-outline btn-xs"
+            (click)="goToConversationsPage(conversationsPage + 1)"
+            [disabled]="conversationsPage + 1 >= totalConversationsPages"
+            title="Trang sau"
+            aria-label="Trang sau">
+            &gt;&gt;
+          </button>
+        </div>
+      </footer>
     </aside>
 
     <!-- ═══════════════ COLUMN 2: KHUNG CHAT CHÍNH ═══════════════ -->
@@ -452,8 +473,17 @@
             <div class="voie-alert__content">
               <i class="fa-solid fa-user-check" aria-hidden="true"></i>
               <div>
-                <strong>Khách quen ({{ matchedCrmCustomer.tier }} • {{ matchedCrmCustomer.total_orders }} đơn):</strong>
-                <div>{{ matchedCrmCustomer.full_name || matchedCrmCustomer.phone }}</div>
+                <strong>
+                  Khách quen
+                  <span class="badge" [ngClass]="getCrmTierBadgeClass(matchedCrmCustomer.tier)">
+                    {{ getCrmTierLabel(matchedCrmCustomer.tier) }}
+                  </span>
+                  • {{ matchedCrmCustomer.total_orders }} đơn
+                </strong>
+                <div>
+                  {{ matchedCrmCustomer.full_name || matchedCrmCustomer.phone }}
+                  <span *ngIf="isVipCrmCustomer(matchedCrmCustomer.tier)"> • Ưu tiên chăm sóc VIP</span>
+                </div>
               </div>
             </div>
             <button type="button" class="btn btn-outline-primary btn-xs" (click)="fillFromCrmCustomer()">
@@ -508,20 +538,32 @@
                 <input
                   type="text"
                   class="form-control form-control-compact"
+                  [attr.list]="'wb-line-colors-' + idx"
                   placeholder="Màu sắc"
-                  [(ngModel)]="line.color" />
+                  [ngModel]="line.color"
+                  (ngModelChange)="line.color = $event; onLineAttributeChanged(line)" />
                 <input
                   type="text"
                   class="form-control form-control-compact"
+                  [attr.list]="'wb-line-sizes-' + idx"
                   placeholder="Size"
-                  [(ngModel)]="line.size" />
+                  [ngModel]="line.size"
+                  (ngModelChange)="line.size = $event; onLineAttributeChanged(line)" />
                 <input
                   type="number"
                   min="1"
                   class="form-control form-control-compact"
                   placeholder="SL"
-                  [(ngModel)]="line.quantity" />
+                  [ngModel]="line.quantity"
+                  (ngModelChange)="line.quantity = $event; onLineQuantityChanged(line)" />
               </div>
+
+              <datalist [id]="'wb-line-colors-' + idx">
+                <option *ngFor="let cName of getLineColorSuggestions(line)" [value]="cName"></option>
+              </datalist>
+              <datalist [id]="'wb-line-sizes-' + idx">
+                <option *ngFor="let sCode of getLineSizeSuggestions(line)" [value]="sCode"></option>
+              </datalist>
 
               <div class="line-price-row">
                 <span class="price-label">Đơn giá (VNĐ):</span>
@@ -530,7 +572,7 @@
                   min="0"
                   step="1000"
                   class="form-control form-control-compact price-input"
-                  placeholder="0"
+                  placeholder="Tự điền theo SKU / biến thể"
                   [(ngModel)]="line.unit_price_vnd" />
               </div>
 

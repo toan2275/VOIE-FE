@@ -40,11 +40,6 @@ export const SIDEBAR_NAV_SECTIONS: SidebarNavSection[] = [
         requiredPermissions: ['PERM_POST_READ']
       },
       {
-        label: 'Cửa hàng VOIE Shop',
-        route: '/shop',
-        iconClass: 'fa-solid fa-store'
-      },
-      {
         label: 'Dữ liệu HITL AI',
         route: '/hitl-feedback',
         iconClass: 'fa-solid fa-database',

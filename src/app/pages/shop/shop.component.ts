@@ -2,13 +2,24 @@ import { Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/co
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Subject, interval, takeUntil } from 'rxjs';
 import { CreatePostCommentRequest } from '../../dto/request/Post/SalePostRequest';
+import { ColorResponse } from '../../dto/response/Catalog/CatalogResponse';
+import { ProductVariantResponse } from '../../dto/response/Catalog/VariantResponse';
 import {
   PublicPostCommentResponse,
   SalePostResponse,
   ShopInboxSessionResponse
 } from '../../dto/response/Post/SalePostResponse';
-import { UiErrorState, emptyUiError, formatVnd, toUiError } from '../../helper/catalog-utils';
+import {
+  UiErrorState,
+  emptyUiError,
+  formatVnd,
+  resolveColorDisplayName,
+  resolvePostImages,
+  toUiError
+} from '../../helper/catalog-utils';
 import { AuthService } from '../../service/AuthService/auth-service.service';
+import { CatalogService } from '../../service/CatalogService/catalog.service';
+import { CatalogVariantService } from '../../service/CatalogVariantService/catalog-variant.service';
 import { ConversationInboxService } from '../../service/ConversationService/conversation-inbox.service';
 import { SalePostService } from '../../service/SalePostService/sale-post.service';
 import { ApiErrorService } from '../../service/SystemService/api-error.service';
@@ -21,6 +32,7 @@ import { ToastrService } from '../../service/SystemService/toastr.service';
 })
 export class ShopComponent implements OnInit, OnDestroy {
   readonly formatCurrency = formatVnd;
+  readonly getPostImages = resolvePostImages;
 
   isStaffSignedIn = false;
 
@@ -32,6 +44,10 @@ export class ShopComponent implements OnInit, OnDestroy {
   readonly postsPageSize = 12;
 
   selectedPost: SalePostResponse | null = null;
+  catalogColors: ColorResponse[] = [];
+  selectedPostVariants: ProductVariantResponse[] = [];
+  loadingVariants = false;
+  variantsLoadedForSku: string | null = null;
 
   loadingComments = false;
   commentsError: UiErrorState = emptyUiError();
@@ -43,6 +59,7 @@ export class ShopComponent implements OnInit, OnDestroy {
   replyToComment: PublicPostCommentResponse | null = null;
   submittingComment = false;
   lastSubmittedSuccess = '';
+  lastSubmittedWarning = '';
   commentForm: FormGroup;
 
   // Customer-to-Shop Private Inbox Drawer
@@ -62,6 +79,8 @@ export class ShopComponent implements OnInit, OnDestroy {
     private fb: FormBuilder,
     private authService: AuthService,
     private salePostService: SalePostService,
+    private catalogService: CatalogService,
+    private catalogVariantService: CatalogVariantService,
     private conversationService: ConversationInboxService,
     private apiError: ApiErrorService,
     private toastr: ToastrService
@@ -79,6 +98,7 @@ export class ShopComponent implements OnInit, OnDestroy {
       .subscribe((state) => {
         this.isStaffSignedIn = state.isAuthenticated;
       });
+    this.loadCatalogColors();
     this.loadPosts(true);
 
     this.salePostService.syncEvents$
@@ -168,8 +188,66 @@ export class ShopComponent implements OnInit, OnDestroy {
     this.selectedPost = post;
     this.replyToComment = null;
     this.lastSubmittedSuccess = '';
+    this.lastSubmittedWarning = '';
     this.commentsPage = 0;
+    this.loadSelectedPostVariants(post.product_sku);
     this.loadComments();
+  }
+
+  get activeSelectedVariants(): ProductVariantResponse[] {
+    return this.selectedPostVariants.filter((v) => v.active);
+  }
+
+  getVariantDisplayColor(colorCode: string): string {
+    return resolveColorDisplayName(colorCode, this.catalogColors);
+  }
+
+  pickVariantIntoComment(variant: ProductVariantResponse): void {
+    if (!variant.active || (variant.stock_quantity ?? 0) <= 0) {
+      return;
+    }
+    const snippet = `màu ${this.getVariantDisplayColor(variant.color_code)} size ${variant.size_code}`;
+    const current = (this.commentForm.get('comment_text')?.value || '').trim();
+    const next = current ? `${current} ${snippet}` : `Lấy 1 cái ${snippet}`;
+    this.commentForm.patchValue({ comment_text: next });
+  }
+
+  private loadCatalogColors(): void {
+    this.catalogService.getOverview().subscribe({
+      next: (res) => {
+        this.catalogColors = res.data?.colors ?? [];
+      },
+      error: () => void 0
+    });
+  }
+
+  private loadSelectedPostVariants(sku: string | null | undefined): void {
+    const cleanSku = (sku || '').trim();
+    if (!cleanSku) {
+      this.selectedPostVariants = [];
+      this.variantsLoadedForSku = null;
+      this.loadingVariants = false;
+      return;
+    }
+    this.loadingVariants = true;
+    this.catalogVariantService.getVariantsBySku(cleanSku).subscribe({
+      next: (res) => {
+        if (this.selectedPost?.product_sku !== cleanSku) {
+          return;
+        }
+        this.loadingVariants = false;
+        this.selectedPostVariants = res.data ?? [];
+        this.variantsLoadedForSku = cleanSku;
+      },
+      error: () => {
+        if (this.selectedPost?.product_sku !== cleanSku) {
+          return;
+        }
+        this.loadingVariants = false;
+        this.selectedPostVariants = [];
+        this.variantsLoadedForSku = cleanSku;
+      }
+    });
   }
 
   loadComments(): void {
@@ -199,6 +277,7 @@ export class ShopComponent implements OnInit, OnDestroy {
       return;
     }
     this.postsPage = nextPage;
+    this.loadCatalogColors();
     this.loadPosts(true);
   }
 
@@ -259,15 +338,30 @@ export class ShopComponent implements OnInit, OnDestroy {
 
     this.submittingComment = true;
     this.lastSubmittedSuccess = '';
+    this.lastSubmittedWarning = '';
 
     this.salePostService.createComment(this.selectedPost.id, request).subscribe({
-      next: () => {
+      next: (res) => {
         this.submittingComment = false;
         this.commentForm.patchValue({ comment_text: '' });
         this.replyToComment = null;
-        this.lastSubmittedSuccess =
-          'Bình luận của bạn đã được gửi thành công! Nhân viên VOIE sẽ phản hồi ngay bên dưới.';
-        this.toastr.success('Đã gửi bình luận tới VOIE Shop.');
+        const fields = res.data?.extracted_fields;
+        if (fields?.['variant_unavailable'] === true) {
+          const reason =
+            typeof fields['variant_unavailable_reason'] === 'string' && fields['variant_unavailable_reason'].trim()
+              ? fields['variant_unavailable_reason'].trim()
+              : 'Màu hoặc size bạn chọn hiện không có trong danh sách biến thể đang mở bán.';
+          const available = Array.isArray(fields['available_variants'])
+            ? (fields['available_variants'] as unknown[]).map(String).filter(Boolean)
+            : [];
+          const availableText = available.length > 0 ? ` Phân loại mở bán: ${available.join(', ')}.` : '';
+          this.lastSubmittedWarning = `${reason}${availableText}`;
+          this.toastr.warning('Màu/size vừa chọn hiện không mở bán.');
+        } else {
+          this.lastSubmittedSuccess =
+            'Bình luận của bạn đã được gửi thành công! Nhân viên VOIE sẽ phản hồi ngay bên dưới.';
+          this.toastr.success('Đã gửi bình luận tới VOIE Shop.');
+        }
         this.salePostService.notifyPostUpdated(this.selectedPost!.id);
         this.loadComments();
         this.loadPosts(false);

@@ -6,11 +6,16 @@ import { UpsertVariantRequest } from '../../dto/request/Catalog/VariantRequest';
 import { ColorResponse, ProductResponse, SizeResponse } from '../../dto/response/Catalog/CatalogResponse';
 import { ProductVariantResponse } from '../../dto/response/Catalog/VariantResponse';
 import {
+  CATALOG_PAGE_SIZE_OPTIONS,
+  PageState,
   UiErrorState,
   buildVariantSku,
+  clampPage,
+  createPageState,
   emptyUiError,
   formatVnd,
   normalizeLookup,
+  paginateItems,
   toUiError
 } from '../../helper/catalog-utils';
 import { AuthService } from '../../service/AuthService/auth-service.service';
@@ -39,6 +44,8 @@ export class CatalogVariantsComponent implements OnInit, OnDestroy {
 
   selectedSku = '';
   variants: ProductVariantResponse[] = [];
+  readonly pageSizeOptions = CATALOG_PAGE_SIZE_OPTIONS;
+  variantPagination: PageState = createPageState();
 
   // Create / Edit modal
   variantModalOpen = false;
@@ -139,11 +146,25 @@ export class CatalogVariantsComponent implements OnInit, OnDestroy {
     return min === max ? formatVnd(min) : `${formatVnd(min)} – ${formatVnd(max)}`;
   }
 
+  get pagedVariants(): ProductVariantResponse[] {
+    return paginateItems(this.variants, this.variantPagination.page, this.variantPagination.pageSize);
+  }
+
+  onVariantPageChange(page: number): void {
+    this.variantPagination.page = clampPage(page, this.variants.length, this.variantPagination.pageSize);
+  }
+
+  onVariantPageSizeChange(size: number): void {
+    this.variantPagination.pageSize = size;
+    this.variantPagination.page = 0;
+  }
+
   selectSku(sku: string): void {
     if (!sku) {
       return;
     }
     this.selectedSku = sku;
+    this.variantPagination.page = 0;
     this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { sku },
@@ -464,6 +485,11 @@ export class CatalogVariantsComponent implements OnInit, OnDestroy {
         next: (res) => {
           this.loadingVariants = false;
           this.variants = res.data ?? [];
+          this.variantPagination.page = clampPage(
+            this.variantPagination.page,
+            this.variants.length,
+            this.variantPagination.pageSize
+          );
         },
         error: (err) => {
           this.loadingVariants = false;
