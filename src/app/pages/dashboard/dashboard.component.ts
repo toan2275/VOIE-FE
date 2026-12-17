@@ -4,6 +4,7 @@ import { Subject, catchError, forkJoin, of, switchMap, takeUntil } from 'rxjs';
 import { HealthResponse } from '../../dto/response/Health/HealthResponse';
 import { SIDEBAR_NAV_SECTIONS, SidebarNavSection } from '../../helper/constraint/sidebar-nav';
 import { AuthService } from '../../service/AuthService/auth-service.service';
+import { CatalogService } from '../../service/CatalogService/catalog.service';
 import { DraftOrderService } from '../../service/DraftOrderService/draft-order.service';
 import { HealthService } from '../../service/HealthService/health.service';
 import { ReportService } from '../../service/ReportService/report.service';
@@ -78,73 +79,47 @@ export class DashboardComponent implements OnInit, OnDestroy {
   selectedRange: '7d' | '30d' | 'today' = '7d';
   rangeDropdownOpen = false;
 
-  // Dữ liệu hiển thị (mặc định có sẵn số liệu mẫu, tự động ghi đè bằng dữ liệu thật từ API)
   kpis: KpiCard[] = [
     {
       title: 'Tổng bình luận',
-      value: '1.248',
-      trend: '+12.5% so với tuần trước',
+      value: '0',
+      trend: 'Đồng bộ từ Bài đăng & Pancake',
       iconBg: '#e6f7f1',
       iconColor: '#10b981',
       iconClass: 'fa-solid fa-comment-dots'
     },
     {
       title: 'Đơn hàng từ bình luận',
-      value: '342',
-      trend: '+18.7%',
+      value: '0',
+      trend: 'Trích xuất tự động M3',
       iconBg: '#e0f2fe',
       iconColor: '#0284c7',
       iconClass: 'fa-solid fa-cart-shopping'
     },
     {
       title: 'Doanh thu từ Pancake',
-      value: '48.720.000đ',
-      trend: '+20.1%',
+      value: '0đ',
+      trend: 'Tổng giá trị đơn nháp',
       iconBg: '#fef3c7',
       iconColor: '#d97706',
       iconClass: 'fa-solid fa-sack-dollar'
     },
     {
       title: 'Tỷ lệ chốt đơn',
-      value: '27.4%',
-      trend: '+2.3%',
+      value: '0.0%',
+      trend: 'Đơn hàng / Bình luận',
       iconBg: '#ede9fe',
       iconColor: '#7c3aed',
       iconClass: 'fa-solid fa-circle-check'
     }
   ];
 
-  chartData: ChartPoint[] = [
-    { date: '03/12', orders: 145, revenue: 19.5 },
-    { date: '04/12', orders: 158, revenue: 21.0 },
-    { date: '05/12', orders: 185, revenue: 24.2 },
-    { date: '06/12', orders: 188, revenue: 23.8 },
-    { date: '07/12', orders: 215, revenue: 27.5 },
-    { date: '08/12', orders: 210, revenue: 25.4 },
-    { date: '09/12', orders: 255, revenue: 28.0 }
-  ];
+  chartData: ChartPoint[] = [];
+  hoveredChartPoint: ChartPoint = { date: '--/--', orders: 0, revenue: 0 };
 
-  hoveredChartPoint: ChartPoint = this.chartData[this.chartData.length - 1];
-
-  topProducts: TopProduct[] = [
-    { rank: 1, name: 'Áo thun VOIE Cotton 100%', sold: 124, percent: '32.3%', color: '#1f2937' },
-    { rank: 2, name: 'Áo hoodie VOIE Basic', sold: 97, percent: '25.2%', color: '#4b5563' },
-    { rank: 3, name: 'Áo polo VOIE Premium', sold: 75, percent: '19.5%', color: '#374151' }
-  ];
-
-  recentComments: CommentItem[] = [
-    { id: '1', postId: '', initial: 'N', avatarBg: '#60a5fa', customer: 'Nguyễn Văn A', content: 'Cho mình 2 áo đen size L nhé', status: 'Đã xử lý' },
-    { id: '2', postId: '', initial: 'T', avatarBg: '#38bdf8', customer: 'Trần Thị B', content: 'Còn size M không ạ?', status: 'Đang xử lý' },
-    { id: '3', postId: '', initial: 'L', avatarBg: '#3b82f6', customer: 'Lê Minh C', content: 'Giá bao nhiêu 1 cái ạ?', status: 'Đã xử lý' },
-    { id: '4', postId: '', initial: 'H', avatarBg: '#818cf8', customer: 'Hoàng Văn D', content: 'Ship Hà Nội trong bao lâu?', status: 'Đã xử lý' }
-  ];
-
-  recentOrders: OrderItem[] = [
-    { id: '1025', code: '#PD1025', customer: 'Nguyễn Văn A', product: 'Áo thun đen x2', total: '298.000đ', status: 'Chờ duyệt' },
-    { id: '1024', code: '#PD1024', customer: 'Trần Thị B', product: 'Hoodie x1', total: '359.000đ', status: 'Đã giao' },
-    { id: '1023', code: '#PD1023', customer: 'Lê Minh C', product: 'Polo trắng x1', total: '399.000đ', status: 'Đang giao' },
-    { id: '1022', code: '#PD1022', customer: 'Hoàng Văn D', product: 'Áo thun xanh x2', total: '598.000đ', status: 'Hoàn thành' }
-  ];
+  topProducts: TopProduct[] = [];
+  recentComments: CommentItem[] = [];
+  recentOrders: OrderItem[] = [];
 
   constructor(
     private authService: AuthService,
@@ -152,6 +127,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     private reportService: ReportService,
     private draftOrderService: DraftOrderService,
     private salePostService: SalePostService,
+    private catalogService: CatalogService,
     private router: Router
   ) {}
 
@@ -196,27 +172,21 @@ export class DashboardComponent implements OnInit, OnDestroy {
       });
   }
 
-  /**
-   * Kết nối trực tiếp 3 Service thật của VOIE-FE:
-   * 1. reportService.getSummary() -> Lấy chỉ số báo cáo tổng quan
-   * 2. draftOrderService.getOrders('', 0, 50) -> Lấy danh sách đơn hàng gần đây + tính Top sản phẩm bán chạy
-   * 3. salePostService.getPosts(...) -> Lấy danh sách bài đăng & bình luận khách hàng mới nhất
-   */
   loadDashboardData(): void {
     this.dataLoading = true;
 
     forkJoin({
       summaryRes: this.reportService.getSummary().pipe(catchError(() => of(null))),
-      ordersRes: this.draftOrderService.getOrders('', 0, 50).pipe(catchError(() => of(null))),
-      postsRes: this.salePostService.getPosts('', '', 0, 5).pipe(
+      ordersRes: this.draftOrderService.getOrders('', 0, 100).pipe(catchError(() => of(null))),
+      catalogRes: this.catalogService.getOverview().pipe(catchError(() => of(null))),
+      postsRes: this.salePostService.getPosts('', '', 0, 10).pipe(
         switchMap((postPage) => {
           const posts = postPage?.data?.content || [];
           if (posts.length === 0) {
             return of({ posts: [], comments: [] });
           }
-          // Lấy bình luận mới nhất của tối đa 3 bài đăng gần nhất
-          const commentCalls = posts.slice(0, 3).map((p: any) =>
-            this.salePostService.getComments(p.id, '', '', 0, 10).pipe(catchError(() => of(null)))
+          const commentCalls = posts.slice(0, 5).map((p: any) =>
+            this.salePostService.getComments(p.id, '', '', 0, 20).pipe(catchError(() => of(null)))
           );
           return forkJoin(commentCalls).pipe(
             switchMap((commentPages) => {
@@ -233,26 +203,22 @@ export class DashboardComponent implements OnInit, OnDestroy {
       )
     })
       .pipe(takeUntil(this.destroy$))
-      .subscribe(({ summaryRes, ordersRes, postsRes }) => {
+      .subscribe(({ summaryRes, ordersRes, catalogRes, postsRes }) => {
         this.dataLoading = false;
 
         const ordersList: any[] = ordersRes?.data?.content || [];
         const totalOrdersElements: number = ordersRes?.data?.total_elements ?? ordersList.length;
+        const catalogData: any = catalogRes?.data;
+        const catalogList: any[] = Array.isArray(catalogData)
+          ? catalogData
+          : catalogData?.products || catalogData?.content || [];
         const commentsList: any[] = postsRes?.comments || [];
         const postsList: any[] = postsRes?.posts || [];
         const summary: any = summaryRes?.data || null;
 
-        // 1. Đổ dữ liệu Đơn hàng thật + Tính doanh thu + Xếp hạng Top sản phẩm bán chạy
-        if (ordersList.length > 0) {
-          this.mapRealOrdersAndProducts(ordersList, totalOrdersElements, commentsList, postsList);
-        }
+        this.mapRealOrdersAndProducts(ordersList, totalOrdersElements, commentsList, postsList, catalogList);
+        this.mapRealComments(commentsList);
 
-        // 2. Đổ dữ liệu Bình luận khách hàng thật từ SalePostService
-        if (commentsList.length > 0) {
-          this.mapRealComments(commentsList);
-        }
-
-        // 3. Ghi đè các chỉ số KPI chuẩn từ ReportService.getSummary() nếu Backend trả về
         if (summary) {
           const totalComments =
             summary.total_comments ?? summary.totalComments ?? summary.comments_count ?? summary.commentsCount;
@@ -283,89 +249,124 @@ export class DashboardComponent implements OnInit, OnDestroy {
     orders: any[],
     totalOrdersCount: number,
     comments: any[],
-    posts: any[]
+    posts: any[],
+    catalogList: any[] = []
   ): void {
     const productCountMap = new Map<string, number>();
     const dailyMap = new Map<string, { orders: number; revenue: number }>();
     let totalRevenue = 0;
 
-    // Bảng Đơn hàng gần đây (5 đơn mới nhất)
-    this.recentOrders = orders.slice(0, 5).map((o: any, idx: number) => {
-      const id = String(o.id ?? o.order_id ?? (1025 - idx));
-      const shortCode = o.order_code || o.orderCode || o.code || `#PD${id.slice(-4).toUpperCase()}`;
-      const customer =
-        o.customer_name ||
-        o.customerName ||
-        o.recipient_name ||
-        o.recipientName ||
-        o.customer?.full_name ||
-        o.customer?.name ||
-        'Khách hàng';
+    // Tạo bảng tra: SKU -> Tên sản phẩm thật từ Catalog
+    const skuNameMap = new Map<string, string>();
+    if (Array.isArray(catalogList)) {
+      catalogList.forEach((p: any) => {
+        const sku = String(p.sku || p.product_code || p.code || '').trim().toUpperCase();
+        const name = String(p.name || p.product_name || p.title || '').trim();
+        if (sku && name) {
+          skuNameMap.set(sku, name);
+        }
+      });
+    }
 
-      const items: any[] = o.items || o.order_items || o.orderItems || [];
-      let productSummary = o.product_summary || o.productSummary || o.product_name || '';
+    // Hàm phụ lấy tiền của 1 đơn hàng chuẩn theo JSON Backend (total_amount_vnd)
+    const getOrderAmount = (o: any): number => {
+      if (o.total_amount_vnd != null) return Number(o.total_amount_vnd);
+      if (o.total_amount != null) return Number(o.total_amount);
+      if (o.totalAmount != null) return Number(o.totalAmount);
+      const items: any[] = o.items || [];
+      return items.reduce((sum, it) => {
+        const price = Number(it.unit_price_vnd ?? it.unit_price ?? 0);
+        const qty = Number(it.quantity || 1);
+        return sum + price * qty;
+      }, 0);
+    };
 
-      if (!productSummary && Array.isArray(items) && items.length > 0) {
+    // Hàm phụ lấy tên sản phẩm ưu tiên tra theo SKU từ Catalog
+    const getProductName = (it: any): string => {
+      const sku = String(it.sku || '').trim().toUpperCase();
+      const catalogName = sku ? skuNameMap.get(sku) : '';
+      if (catalogName) {
+        return `${catalogName} (${sku})`;
+      }
+
+      const rawName = String(
+        it.raw_product_text ||
+        it.product_name ||
+        it.productName ||
+        it.variant_name ||
+        it.name ||
+        ''
+      ).trim();
+
+      if (rawName && sku && !rawName.toUpperCase().includes(sku)) {
+        return `${rawName} (${sku})`;
+      }
+      return rawName || sku || 'Áo VOIE';
+    };
+
+    // 1. Bảng Đơn hàng gần đây
+    this.recentOrders = orders.slice(0, 6).map((o: any, idx: number) => {
+      const id = String(o.id ?? idx + 1);
+      const shortCode = o.order_code || `#PD${id.slice(-4).toUpperCase()}`;
+      const customer = o.customer_name || 'Khách hàng';
+
+      const items: any[] = o.items || [];
+      let productSummary = '';
+      if (items.length > 0) {
         productSummary = items
           .map((it: any) => {
-            const name = it.product_name || it.productName || it.variant_name || it.name || 'Sản phẩm';
-            const qty = it.quantity ?? 1;
-            return `${name} x${qty}`;
+            const name = getProductName(it);
+            const qty = Number(it.quantity || 1);
+            const attrs = [it.color, it.size].filter(Boolean).join(', ');
+            return attrs ? `${name} (${attrs}) x${qty}` : `${name} x${qty}`;
           })
-          .join(', ');
-      }
-      if (!productSummary) {
-        productSummary = o.raw_text || o.note || 'Đơn hàng từ bình luận';
+          .join('; ');
+      } else {
+        productSummary = o.raw_message || o.order_note || 'Đơn hàng từ bình luận';
       }
 
-      const amount = Number(
-        o.total_amount ?? o.totalAmount ?? o.final_amount ?? o.finalAmount ?? o.total_price ?? 0
-      );
+      const amount = getOrderAmount(o);
 
       return {
         id,
         code: shortCode,
         customer,
         product: productSummary,
-        total: amount > 0 ? `${amount.toLocaleString('vi-VN')}đ` : '0đ',
+        total: amount > 0 ? `${amount.toLocaleString('vi-VN')}đ` : 'Chờ báo giá',
         status: this.normalizeOrderStatus(o.status),
         raw: o
       };
     });
 
-    // Thống kê toàn bộ danh sách đơn trả về để tính doanh thu, biểu đồ và Top sản phẩm bán chạy
+    // 2. Gom doanh thu, Top sản phẩm bán chạy và biểu đồ theo ngày
     orders.forEach((o: any) => {
-      const amount = Number(
-        o.total_amount ?? o.totalAmount ?? o.final_amount ?? o.finalAmount ?? o.total_price ?? 0
-      );
+      const amount = getOrderAmount(o);
       totalRevenue += amount;
 
-      const items: any[] = o.items || o.order_items || o.orderItems || [];
-      if (Array.isArray(items) && items.length > 0) {
+      const items: any[] = o.items || [];
+      if (items.length > 0) {
         items.forEach((it: any) => {
-          const pName = it.product_name || it.productName || it.name || it.variant_name || 'Sản phẩm VOIE';
-          const qty = Number(it.quantity ?? 1);
+          const pName = getProductName(it);
+          const qty = Number(it.quantity || 1);
           productCountMap.set(pName, (productCountMap.get(pName) || 0) + qty);
         });
       } else {
-        const fallbackName = o.product_name || o.productName || 'Sản phẩm VOIE';
+        const fallbackName = o.raw_message || 'Đơn hàng VOIE';
         productCountMap.set(fallbackName, (productCountMap.get(fallbackName) || 0) + 1);
       }
 
-      const rawDate = o.created_at || o.createdAt || o.order_date || o.orderDate;
-      const dateLabel = this.formatShortDate(rawDate);
+      const dateLabel = this.formatShortDate(o.created_at);
       const currDay = dailyMap.get(dateLabel) || { orders: 0, revenue: 0 };
       currDay.orders += 1;
       currDay.revenue += amount / 1_000_000;
       dailyMap.set(dateLabel, currDay);
     });
 
-    // Tính tổng bình luận từ posts hoặc danh sách comments thật
     const postCommentSum = posts.reduce(
       (acc: number, p: any) => acc + Number(p.comment_count ?? p.commentCount ?? p.total_comments ?? 0),
       0
     );
-    const totalComments = Math.max(postCommentSum, comments.length, totalOrdersCount);
+    const totalComments = Math.max(postCommentSum, comments.length);
     const closeRate = totalComments > 0 ? ((totalOrdersCount / totalComments) * 100).toFixed(1) : '0.0';
 
     this.kpis[0].value = totalComments.toLocaleString('vi-VN');
@@ -373,39 +374,39 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.kpis[2].value = `${totalRevenue.toLocaleString('vi-VN')}đ`;
     this.kpis[3].value = `${closeRate}%`;
 
-    // Top 3 sản phẩm bán chạy nhất
-    if (productCountMap.size > 0) {
-      const sorted = Array.from(productCountMap.entries())
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 3);
-      const totalSoldAll = Array.from(productCountMap.values()).reduce((a, b) => a + b, 0) || 1;
-      const colors = ['#1f2937', '#4b5563', '#374151'];
+    // Top 3 sản phẩm bán chạy
+    const sortedProducts = Array.from(productCountMap.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3);
+    const totalSoldAll = Array.from(productCountMap.values()).reduce((a, b) => a + b, 0) || 1;
+    const colors = ['#1f2937', '#4b5563', '#374151'];
 
-      this.topProducts = sorted.map(([name, sold], idx) => ({
-        rank: idx + 1,
-        name,
-        sold,
-        percent: `${((sold / totalSoldAll) * 100).toFixed(1)}%`,
-        color: colors[idx] || '#374151'
-      }));
-    }
+    this.topProducts = sortedProducts.map(([name, sold], idx) => ({
+      rank: idx + 1,
+      name,
+      sold,
+      percent: `${((sold / totalSoldAll) * 100).toFixed(1)}%`,
+      color: colors[idx] || '#374151'
+    }));
 
-    // Cập nhật biểu đồ cột & đường theo ngày nếu có dữ liệu ngày thật
-    if (dailyMap.size >= 2) {
+    if (dailyMap.size > 0) {
       this.chartData = Array.from(dailyMap.entries())
         .slice(-7)
         .map(([date, val]) => ({
           date,
           orders: val.orders,
-          revenue: Number(val.revenue.toFixed(1))
+          revenue: Number(val.revenue.toFixed(2))
         }));
       this.hoveredChartPoint = this.chartData[this.chartData.length - 1];
+    } else {
+      this.chartData = [];
+      this.hoveredChartPoint = { date: '--/--', orders: 0, revenue: 0 };
     }
   }
 
   private mapRealComments(comments: any[]): void {
     const avatarColors = ['#60a5fa', '#38bdf8', '#3b82f6', '#818cf8'];
-    this.recentComments = comments.slice(0, 4).map((c: any, idx: number) => {
+    this.recentComments = comments.slice(0, 5).map((c: any, idx: number) => {
       const customer =
         c.commenter_name || c.commenterName || c.customer_name || c.customerName || `Khách hàng #${idx + 1}`;
       const content = c.content || c.comment_text || c.commentText || c.message || 'Quan tâm sản phẩm';
@@ -436,9 +437,9 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   private formatShortDate(raw: any): string {
-    if (!raw) return '09/12';
+    if (!raw) return 'Hôm nay';
     const d = new Date(raw);
-    if (isNaN(d.getTime())) return '09/12';
+    if (isNaN(d.getTime())) return 'Hôm nay';
     const dd = String(d.getDate()).padStart(2, '0');
     const mm = String(d.getMonth() + 1).padStart(2, '0');
     return `${dd}/${mm}`;
@@ -457,16 +458,17 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   get maxOrders(): number {
-    const max = Math.max(...this.chartData.map((d) => d.orders), 10);
-    return Math.ceil(max / 10) * 10;
+    const max = Math.max(...this.chartData.map((d) => d.orders), 3);
+    return Math.ceil(max / 3) * 3;
   }
 
   get maxRevenue(): number {
-    const max = Math.max(...this.chartData.map((d) => d.revenue), 5);
-    return Math.ceil(max / 5) * 5;
+    const max = Math.max(...this.chartData.map((d) => d.revenue), 1);
+    return Math.ceil(max);
   }
 
   getLinePoints(): string {
+    if (this.chartData.length === 0) return '';
     const stepX = this.chartData.length > 1 ? 520 / (this.chartData.length - 1) : 80;
     return this.chartData
       .map((item, idx) => {
@@ -491,15 +493,12 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   getBarHeight(orders: number): number {
-    return Math.max((orders / this.maxOrders) * 155, 6);
+    return Math.max((orders / this.maxOrders) * 155, 8);
   }
 
-  /**
-   * Bấm nút "Duyệt" trên bảng Đơn hàng gần đây -> gọi draftOrderService.reviewOrder(...) thật
-   */
   approveOrder(order: OrderItem): void {
     if (order.status !== 'Chờ duyệt') {
-      this.router.navigate(['/draft-orders']);
+      void this.router.navigate(['/orders']);
       return;
     }
 
@@ -516,12 +515,12 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   goToRoute(route: string): void {
-    this.router.navigate([route]);
+    void this.router.navigate([route]);
   }
 
   onLogout(): void {
     this.authService.logout();
-    this.router.navigate(['/login']);
+    void this.router.navigate(['/login']);
   }
 
   private filterSections(permissions: string[]): SidebarNavSection[] {

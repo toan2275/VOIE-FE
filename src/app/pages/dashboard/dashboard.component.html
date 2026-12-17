@@ -3,12 +3,12 @@
   <div *ngIf="!healthLoading && healthError" class="voie-alert voie-alert--warning" role="status" style="margin-bottom: 14px;">
     <div class="voie-alert__content">
       <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
-      <span>Không kết nối được VOIE-BE (<code class="mono-code">/api/v1/health</code>). Đang hiển thị dữ liệu mô phỏng.</span>
+      <span>Không kết nối được VOIE-BE (<code class="mono-code">/api/v1/health</code>).</span>
     </div>
-    <button type="button" class="btn btn-outline btn-sm" (click)="loadHealth()">Thử lại</button>
+    <button type="button" class="btn btn-outline btn-sm" (click)="loadHealth(); loadDashboardData()">Thử lại</button>
   </div>
 
-  <!-- Header Banner giống ảnh mẫu -->
+  <!-- Header Banner -->
   <section class="pancake-banner">
     <div class="pancake-banner__left">
       <div class="pancake-banner__icon">
@@ -17,7 +17,7 @@
       <div>
         <h2 class="pancake-banner__title">Kênh bán hàng – Chốt đơn Pancake</h2>
         <p class="pancake-banner__subtitle">
-          Quản lý bài đăng, bình luận và xử lý đơn hàng từ Pancake
+          Quản lý bài đăng, bình luận và xử lý đơn hàng từ Pancake AI & M3
         </p>
       </div>
     </div>
@@ -26,6 +26,9 @@
       <span class="status-pill-online" *ngIf="!healthError">
         <i class="fa-solid fa-circle"></i> BE Online ({{ healthData?.products_count ?? 0 }} SP)
       </span>
+      <button type="button" class="btn btn-outline btn-sm" (click)="loadDashboardData()" [disabled]="dataLoading" title="Đồng bộ dữ liệu mới nhất">
+        <i class="fa-solid fa-rotate" [class.fa-spin]="dataLoading"></i>
+      </button>
       <span class="badge badge-indigo">{{ roles.join(', ') || 'ADMIN' }}</span>
       <button type="button" class="btn btn-outline-danger btn-sm" (click)="onLogout()">
         <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
@@ -34,39 +37,46 @@
     </div>
   </section>
 
-  <!-- Thanh Tab + Bộ lọc 7 ngày qua -->
+  <!-- Thanh Tab điều hướng Workspace + Bộ lọc thời gian -->
   <div class="pancake-toolbar">
     <div class="pancake-tabs">
       <button
         type="button"
         class="pancake-tab"
         [class.active]="activeTab === 'posts'"
-        (click)="activeTab = 'posts'"
+        (click)="activeTab = 'posts'; goToRoute('/sale-posts')"
       >
-        <i class="fa-solid fa-bullhorn"></i> Bài đăng bán hàng
+        <i class="fa-solid fa-bullhorn"></i> Bài đăng & Comment AI
       </button>
       <button
         type="button"
         class="pancake-tab"
         [class.active]="activeTab === 'comments'"
-        (click)="activeTab = 'comments'"
+        (click)="activeTab = 'comments'; goToRoute('/workbench')"
       >
-        <i class="fa-regular fa-comment-dots"></i> Bình luận khách hàng
+        <i class="fa-regular fa-comment-dots"></i> Hội thoại & Trợ lý LLM
       </button>
       <button
         type="button"
         class="pancake-tab"
         [class.active]="activeTab === 'pancake'"
-        (click)="activeTab = 'pancake'"
+        (click)="activeTab = 'pancake'; goToRoute('/workbench')"
       >
-        <i class="fa-solid fa-circle-check"></i> Chốt đơn Pancake
+        <i class="fa-solid fa-circle-check"></i> Pancake AI (M3 Extraction)
       </button>
     </div>
 
-    <div class="pancake-date-filter">
-      <i class="fa-regular fa-calendar"></i>
-      <span>{{ selectedRange }}</span>
-      <i class="fa-solid fa-chevron-down" style="font-size: 10px;"></i>
+    <div class="pancake-filter-wrap">
+      <button type="button" class="pancake-date-filter" (click)="rangeDropdownOpen = !rangeDropdownOpen">
+        <i class="fa-regular fa-calendar"></i>
+        <span>{{ selectedRangeLabel }}</span>
+        <i class="fa-solid fa-chevron-down" style="font-size: 10px;"></i>
+      </button>
+      <div class="pancake-dropdown" *ngIf="rangeDropdownOpen">
+        <button type="button" (click)="changeRange('today')">Hôm nay</button>
+        <button type="button" (click)="changeRange('7d')">7 ngày qua</button>
+        <button type="button" (click)="changeRange('30d')">30 ngày qua</button>
+      </div>
     </div>
   </div>
 
@@ -78,7 +88,7 @@
       </div>
       <div class="pancake-kpi-info">
         <div class="pancake-kpi-label">{{ item.title }}</div>
-        <div class="pancake-kpi-value">{{ item.value }}</div>
+        <div class="pancake-kpi-value tabular-nums">{{ item.value }}</div>
         <div class="pancake-kpi-trend">
           <i class="fa-solid fa-arrow-up"></i> {{ item.trend }}
         </div>
@@ -102,49 +112,55 @@
           </div>
         </div>
         <div class="pancake-tooltip-box">
-          <div class="tt-date">09/12</div>
-          <div>Đơn hàng: <strong>342</strong></div>
-          <div>Doanh thu: <strong>48.7M</strong></div>
+          <div class="tt-date">{{ hoveredChartPoint.date }}</div>
+          <div>Đơn hàng: <strong>{{ hoveredChartPoint.orders }}</strong></div>
+          <div>Doanh thu: <strong>{{ hoveredChartPoint.revenue }}M</strong></div>
         </div>
       </div>
 
-      <div class="pancake-chart-wrap">
+      <div class="pancake-chart-wrap" *ngIf="chartData.length > 0; else emptyChart">
         <svg viewBox="0 0 620 225" class="pancake-svg-chart">
           <g class="grid-lines">
-            <text x="28" y="34" class="axis-text">300</text>
-            <line x1="42" y1="30" x2="600" y2="30" />
-            <text x="28" y="87" class="axis-text">200</text>
-            <line x1="42" y1="83" x2="600" y2="83" />
-            <text x="28" y="140" class="axis-text">100</text>
-            <line x1="42" y1="136" x2="600" y2="136" />
+            <text x="28" y="39" class="axis-text">{{ maxOrders }}</text>
+            <line x1="42" y1="35" x2="600" y2="35" />
+            <text x="28" y="91" class="axis-text">{{ (maxOrders * 2 / 3) | number:'1.0-0' }}</text>
+            <line x1="42" y1="87" x2="600" y2="87" />
+            <text x="28" y="142" class="axis-text">{{ (maxOrders / 3) | number:'1.0-0' }}</text>
+            <line x1="42" y1="138" x2="600" y2="138" />
             <text x="28" y="194" class="axis-text">0</text>
             <line x1="42" y1="190" x2="600" y2="190" />
           </g>
 
           <!-- Cột đơn hàng -->
-          <g *ngFor="let d of chartData; let i = index">
+          <g *ngFor="let d of chartData; let i = index" (mouseenter)="hoveredChartPoint = d" style="cursor: pointer;">
             <rect
-              [attr.x]="47 + i * 80"
+              [attr.x]="getBarX(i)"
               [attr.y]="190 - getBarHeight(d.orders)"
               width="36"
               [attr.height]="getBarHeight(d.orders)"
               rx="4"
               class="chart-bar"
             />
-            <text [attr.x]="65 + i * 80" y="212" text-anchor="middle" class="axis-text">
+            <text [attr.x]="getBarX(i) + 18" y="212" text-anchor="middle" class="axis-text">
               {{ d.date }}
             </text>
           </g>
 
           <!-- Đường doanh thu -->
-          <polyline [attr.points]="getLinePoints()" fill="none" stroke="#0ea5e9" stroke-width="2.5" />
+          <polyline
+            *ngIf="chartData.length > 1"
+            [attr.points]="getLinePoints()"
+            fill="none"
+            stroke="#0ea5e9"
+            stroke-width="2.5"
+          />
 
           <!-- Điểm tròn trên đường -->
-          <g *ngFor="let d of chartData; let i = index">
+          <g *ngFor="let d of chartData; let i = index" (mouseenter)="hoveredChartPoint = d" style="cursor: pointer;">
             <circle
               [attr.cx]="getPointCoords(i, d.revenue).x"
               [attr.cy]="getPointCoords(i, d.revenue).y"
-              r="4"
+              r="4.5"
               fill="#ffffff"
               stroke="#0ea5e9"
               stroke-width="2.5"
@@ -152,6 +168,11 @@
           </g>
         </svg>
       </div>
+      <ng-template #emptyChart>
+        <div class="pancake-empty-state">
+          Chưa có dữ liệu đơn hàng theo ngày. Hãy tạo đơn từ <strong>Pancake AI (/workbench)</strong> hoặc <strong>Bài đăng & Comment AI (/sale-posts)</strong>.
+        </div>
+      </ng-template>
     </div>
 
     <!-- Top sản phẩm bán chạy -->
@@ -164,19 +185,24 @@
         <a routerLink="/catalog" class="pancake-link">Xem tất cả →</a>
       </div>
 
-      <div class="top-product-list">
+      <div class="top-product-list" *ngIf="topProducts.length > 0; else emptyTop">
         <div class="top-product-item" *ngFor="let p of topProducts">
           <div class="rank-num" [class.rank-top]="p.rank === 1">{{ p.rank }}</div>
           <div class="product-thumb" [style.background]="p.color">
             <i class="fa-solid fa-shirt"></i>
           </div>
           <div class="product-info">
-            <div class="product-title">{{ p.name }}</div>
+            <div class="product-title" [title]="p.name">{{ p.name }}</div>
             <div class="product-sub">Đã bán: {{ p.sold }}</div>
           </div>
-          <span class="product-percent">{{ p.percent }}</span>
+          <span class="product-percent tabular-nums">{{ p.percent }}</span>
         </div>
       </div>
+      <ng-template #emptyTop>
+        <div class="pancake-empty-state">
+          Chưa có dữ liệu sản phẩm đã bán.
+        </div>
+      </ng-template>
     </div>
   </section>
 
@@ -192,7 +218,7 @@
         <a routerLink="/sale-posts" class="pancake-link">Xem tất cả →</a>
       </div>
 
-      <div class="table-responsive">
+      <div class="table-responsive" *ngIf="recentComments.length > 0; else emptyComments">
         <table class="pancake-table">
           <thead>
           <tr>
@@ -217,12 +243,19 @@
                 </span>
             </td>
             <td>
-              <button type="button" class="btn-mini">Xem <i class="fa-solid fa-chevron-down"></i></button>
+              <button type="button" class="btn-mini" (click)="goToRoute('/sale-posts')">
+                Xem <i class="fa-solid fa-chevron-down"></i>
+              </button>
             </td>
           </tr>
           </tbody>
         </table>
       </div>
+      <ng-template #emptyComments>
+        <div class="pancake-empty-state">
+          Chưa có bình luận nào từ bài đăng bán hàng.
+        </div>
+      </ng-template>
     </div>
 
     <!-- Bảng đơn hàng gần đây -->
@@ -230,12 +263,12 @@
       <div class="pancake-card-header">
         <h3 class="voie-card-title">
           <i class="fa-solid fa-circle-dot" style="color: #10b981; margin-right: 6px;"></i>
-          Đơn hàng gần đây <span style="font-weight: 400; color: #64748b;">(từ Pancake)</span>
+          Đơn hàng gần đây <span class="pancake-subtitle-muted">(Đơn hàng nháp)</span>
         </h3>
-        <a routerLink="/draft-orders" class="pancake-link">Xem tất cả →</a>
+        <a routerLink="/orders" class="pancake-link">Xem tất cả →</a>
       </div>
 
-      <div class="table-responsive">
+      <div class="table-responsive" *ngIf="recentOrders.length > 0; else emptyOrders">
         <table class="pancake-table">
           <thead>
           <tr>
@@ -249,10 +282,10 @@
           </thead>
           <tbody>
           <tr *ngFor="let o of recentOrders">
-            <td class="code-cell">{{ o.code }}</td>
+            <td class="code-cell mono-code">{{ o.code }}</td>
             <td><strong>{{ o.customer }}</strong></td>
             <td>{{ o.product }}</td>
-            <td class="price-cell">{{ o.total }}</td>
+            <td class="price-cell tabular-nums">{{ o.total }}</td>
             <td>
                 <span
                   class="pill-badge"
@@ -280,6 +313,11 @@
           </tbody>
         </table>
       </div>
+      <ng-template #emptyOrders>
+        <div class="pancake-empty-state">
+          Chưa có đơn hàng nháp nào trong hệ thống.
+        </div>
+      </ng-template>
     </div>
   </section>
 </div>
