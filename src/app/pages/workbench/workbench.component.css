@@ -333,6 +333,10 @@
   flex-wrap: wrap;
 }
 
+.chat-turn-row.is-previous-round {
+  opacity: 0.62;
+}
+
 .chat-system-note {
   font-size: 11.5px;
   color: var(--voie-text-muted, #64748b);

@@ -271,7 +271,8 @@
             *ngFor="let msg of activeConversation.messages || []"
             class="chat-turn-row"
             [class.is-staff]="msg.sender_type === 'STAFF'"
-            [class.is-system]="msg.sender_type === 'SYSTEM'">
+            [class.is-system]="msg.sender_type === 'SYSTEM'"
+            [class.is-previous-round]="isPreviousRoundMessage(msg)">
             <div *ngIf="msg.sender_type === 'SYSTEM'" class="chat-system-note">
               {{ msg.message_text }}
             </div>
@@ -424,6 +425,13 @@
             <a routerLink="/orders" class="btn btn-secondary btn-xs">
               {{ getLinkedOrderStatus(activeConversation) === 'PENDING_REVIEW' ? 'Duyệt đơn' : 'Xem đơn' }}
             </a>
+          </div>
+
+          <div *ngIf="isConversationClosed" class="voie-alert voie-alert--warning compact-alert">
+            <div class="voie-alert__content">
+              <i class="fa-solid fa-box-archive" aria-hidden="true"></i>
+              <span>Hội thoại đang đóng. Bấm <strong>Mở lại</strong> hoặc chờ khách nhắn thêm để lên đơn mới (không tính lại đơn cũ).</span>
+            </div>
           </div>
 
           <div *ngIf="orderSaveError.message" class="voie-alert voie-alert--error compact-alert">
@@ -642,7 +650,7 @@
             type="button"
             class="btn btn-primary btn-full"
             (click)="submitDraftOrder()"
-            [disabled]="savingOrder || !activeConversation || draftLines.length === 0">
+            [disabled]="savingOrder || !activeConversation || isConversationClosed || draftLines.length === 0">
             <i class="fa-solid" [ngClass]="savingOrder ? 'fa-spinner fa-spin' : 'fa-file-invoice'" aria-hidden="true"></i>
             <span>{{ savingOrder ? 'Đang lưu đơn...' : 'Tạo đơn hàng nháp' }}</span>
           </button>

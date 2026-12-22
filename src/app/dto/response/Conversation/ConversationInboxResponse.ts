@@ -14,6 +14,7 @@ export interface ConversationMessageResponse {
   intent: string | null;
   external_message_id?: string | null;
   is_ai_suggested?: boolean;
+  order_round?: number;
   sent_at: string;
 }
 
@@ -34,6 +35,7 @@ export interface ConversationSessionResponse {
   ai_last_intent: string | null;
   ai_suggested_reply: string | null;
   last_extracted_json: string | null;
+  current_order_round?: number;
   last_message_at: string | null;
   messages: ConversationMessageResponse[] | null;
 }

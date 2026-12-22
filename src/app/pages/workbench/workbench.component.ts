@@ -385,10 +385,20 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
                 }
                 const nextMessages = detail.messages || [];
                 const added = nextMessages.length > currentCount;
+                const prevRound = this.getActiveRound(this.activeConversation);
+                const nextRound = this.getActiveRound(detail);
                 this.activeConversation = detail;
-                if (added) {
+                if (nextRound !== prevRound) {
+                  this.lastSavedOrder = null;
+                  this.selectedMessageIds = new Set(
+                    nextMessages.filter((m) => (m.order_round ?? 1) === nextRound).map((m) => m.id)
+                  );
+                  this.restoreOrRunAiForThread(detail);
+                } else if (added) {
                   for (const msg of nextMessages) {
-                    this.selectedMessageIds.add(msg.id);
+                    if ((msg.order_round ?? 1) === nextRound) {
+                      this.selectedMessageIds.add(msg.id);
+                    }
                   }
                   this.restoreOrRunAiForThread(detail);
                 }
@@ -432,7 +442,12 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
             return;
           }
           this.activeConversation = detail;
-          this.selectedMessageIds = new Set((detail.messages || []).map((m) => m.id));
+          const activeRound = this.getActiveRound(detail);
+          this.selectedMessageIds = new Set(
+            (detail.messages || [])
+              .filter((m) => (m.order_round ?? 1) === activeRound)
+              .map((m) => m.id)
+          );
           this.composerSender = 'STAFF';
           this.composerText = '';
 
@@ -580,6 +595,7 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
       return;
     }
     const convId = this.activeConversation.id;
+    const prevRound = this.getActiveRound(this.activeConversation);
     this.sendingMessage = true;
 
     this.conversationService
@@ -596,6 +612,41 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
           if (!savedMsg || !this.activeConversation) {
             return;
           }
+          const roundChanged = savedMsg.order_round != null && savedMsg.order_round !== prevRound;
+          if (text === this.composerText.trim()) {
+            this.composerText = '';
+          }
+          this.conversationService.notifyConversationUpdated(convId);
+          this.loadConversations(false);
+
+          if (roundChanged) {
+            this.lastSavedOrder = null;
+            this.conversationService
+              .getConversationById(convId)
+              .pipe(takeUntil(this.destroy$))
+              .subscribe({
+                next: (detailRes) => {
+                  const detail = detailRes.data;
+                  if (!detail || this.activeConversation?.id !== convId) {
+                    return;
+                  }
+                  this.activeConversation = detail;
+                  const activeRound = this.getActiveRound(detail);
+                  this.selectedMessageIds = new Set(
+                    (detail.messages || [])
+                      .filter((m) => (m.order_round ?? 1) === activeRound)
+                      .map((m) => m.id)
+                  );
+                  if (senderType === 'CUSTOMER' && this.autoAnalyzeOnCustomerMsg) {
+                    this.runAiAssist(true);
+                  } else {
+                    this.restoreOrRunAiForThread(detail);
+                  }
+                }
+              });
+            return;
+          }
+
           const updatedMsgs = [...(this.activeConversation.messages || []), savedMsg];
           this.activeConversation = {
             ...this.activeConversation,
@@ -604,11 +655,6 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
             last_message_at: savedMsg.sent_at
           };
           this.selectedMessageIds.add(savedMsg.id);
-          if (text === this.composerText.trim()) {
-            this.composerText = '';
-          }
-          this.conversationService.notifyConversationUpdated(convId);
-          this.loadConversations(false);
 
           if (senderType === 'CUSTOMER' && this.autoAnalyzeOnCustomerMsg) {
             this.runAiAssist(true);
@@ -625,6 +671,7 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
     if (!this.activeConversation) {
       return;
     }
+    const prevRound = this.getActiveRound(this.activeConversation);
     const payload: UpdateConversationStatusRequest = { status: nextStatus };
     this.conversationService
       .updateStatus(this.activeConversation.id, payload)
@@ -634,6 +681,16 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
           if (res.data) {
             this.activeConversation = res.data;
             this.updateConversationSummaryInList(res.data);
+            const nextRound = this.getActiveRound(res.data);
+            if (nextRound !== prevRound) {
+              this.lastSavedOrder = null;
+              this.selectedMessageIds = new Set(
+                (res.data.messages || [])
+                  .filter((m) => (m.order_round ?? 1) === nextRound)
+                  .map((m) => m.id)
+              );
+              this.restoreOrRunAiForThread(res.data);
+            }
             if (this.statusFilter === 'ACTIVE' && (nextStatus === 'CLOSED' || nextStatus === 'CONVERTED_TO_ORDER')) {
               this.loadConversations(false);
             }
@@ -1171,9 +1228,24 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
       });
   }
 
+  getActiveRound(conv?: ConversationSessionResponse | null): number {
+    return conv?.current_order_round && conv.current_order_round > 0 ? conv.current_order_round : 1;
+  }
+
+  isPreviousRoundMessage(msg: ConversationMessageResponse): boolean {
+    return (msg.order_round ?? 1) < this.getActiveRound(this.activeConversation);
+  }
+
+  get isConversationClosed(): boolean {
+    return this.activeConversation?.status === 'CLOSED';
+  }
+
   private buildJoinedConversationText(): string {
+    const activeRound = this.getActiveRound(this.activeConversation);
     const msgs = (this.activeConversation?.messages || []).filter(
-      (m) => this.selectedMessageIds.size === 0 || this.selectedMessageIds.has(m.id)
+      (m) =>
+        (m.order_round ?? 1) === activeRound &&
+        (this.selectedMessageIds.size === 0 || this.selectedMessageIds.has(m.id))
     );
     const joined = msgs.map((m) => m.message_text.trim()).filter(Boolean).join('\n');
     return joined || 'Đơn hàng tạo từ Chốt đơn Pancake';
