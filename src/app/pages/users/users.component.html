@@ -1,15 +1,180 @@
-<app-module-scaffold
-  title="Quản lý Người dùng"
-  subtitle="Danh sách nhân viên chốt đơn, trạng thái tài khoản, hồ sơ cá nhân và phân vai trò"
-  iconClass="fa-solid fa-users-gear"
-  moduleBadge="USER MANAGEMENT"
-  backendStatus="Skeleton Ready"
-  controllerRef="UserController (/api/v1/users)"
-  serviceRef="UserManagementService"
-  entityRef="Account, UserProfile, AccountHasRole"
-  [endpoints]="endpoints"
-  [features]="features"
-  [pingLoading]="pingLoading"
-  [pingResult]="pingResult"
-  (testConnection)="onTestConnection()"
-></app-module-scaffold>
+<div class="voie-page">
+  <section class="voie-page-header">
+    <div class="voie-page-header__left">
+      <div>
+        <h2 class="voie-page-title">
+          <i class="fa-solid fa-users-gear users-title-icon" aria-hidden="true"></i>
+          Quản lý người dùng
+        </h2>
+      </div>
+    </div>
+
+    <div class="voie-page-actions">
+      <span class="badge badge-indigo tabular-nums">Tổng: {{ totalElements }} tài khoản</span>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="loadUsers()" [disabled]="loading">
+        <i class="fa-solid fa-rotate" [ngClass]="{ 'fa-spin': loading }" aria-hidden="true"></i>
+        <span>Làm mới</span>
+      </button>
+    </div>
+  </section>
+
+  <section class="voie-card">
+    <div *ngIf="errorState.message" class="voie-alert voie-alert--error users-alert">
+      <div class="voie-alert__content">
+        <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+        <span>{{ errorState.message }}</span>
+      </div>
+    </div>
+
+    <div *ngIf="loading" class="whs-loading">
+      <div class="whs-loading__spinner"></div>
+    </div>
+
+    <div *ngIf="!loading && users.length === 0" class="voie-empty-state">
+      <i class="fa-regular fa-user empty-icon" aria-hidden="true"></i>
+      <p>Chưa có tài khoản người dùng nào trong hệ thống.</p>
+    </div>
+
+    <div class="table-responsive" *ngIf="!loading && users.length > 0">
+      <table class="voie-table">
+        <thead>
+          <tr>
+            <th>Tài khoản</th>
+            <th>Họ tên &amp; Liên hệ</th>
+            <th>Vai trò (RBAC)</th>
+            <th class="col-center">Trạng thái</th>
+            <th class="col-actions" *ngIf="canAdminManage">Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let u of users">
+            <td>
+              <strong>{{ u.username }}</strong>
+              <span *ngIf="u.username === currentUsername" class="badge badge-info users-self-tag">Bạn</span>
+            </td>
+            <td>
+              <div>{{ getFullName(u) }}</div>
+              <div class="sub-meta">
+                {{ u.email || 'Chưa có email' }}
+                <span *ngIf="u.phone_number">• {{ u.phone_number }}</span>
+              </div>
+            </td>
+            <td>
+              <div class="users-role-badges">
+                <span *ngFor="let r of u.roles" class="badge badge-indigo">{{ r }}</span>
+                <span *ngIf="!u.roles || u.roles.length === 0" class="sub-meta">Chưa gán</span>
+              </div>
+            </td>
+            <td class="col-center">
+              <span class="badge" [ngClass]="getStatusBadgeClass(u.status)">
+                {{ getStatusLabel(u.status) }}
+              </span>
+            </td>
+            <td class="col-actions" *ngIf="canAdminManage">
+              <div class="row-actions">
+                <button type="button" class="btn btn-outline-primary btn-sm" (click)="openRoleModal(u)">
+                  Gán vai trò
+                </button>
+                <button type="button" class="btn btn-outline-warning btn-sm" (click)="openStatusModal(u)">
+                  Trạng thái
+                </button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <app-pagination
+      *ngIf="!loading && totalElements > 0"
+      [page]="page"
+      [pageSize]="size"
+      [totalElements]="totalElements"
+      [pageSizeOptions]="pageSizeOptions"
+      itemLabel="tài khoản"
+      (pageChange)="onPageChange($event)"
+      (pageSizeChange)="onPageSizeChange($event)">
+    </app-pagination>
+  </section>
+</div>
+
+<!-- Assign Roles Modal -->
+<div class="modal-backdrop" *ngIf="roleTargetUser" (click)="closeRoleModal()">
+  <div class="modal-dialog modal-dialog--sm" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <div>
+        <h3 class="modal-title">Gán vai trò — {{ roleTargetUser.username }}</h3>
+      </div>
+      <button type="button" class="modal-close-btn" (click)="closeRoleModal()" aria-label="Đóng">
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <div *ngIf="roleModalError.message" class="voie-alert voie-alert--error">
+        <div class="voie-alert__content">
+          <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+          <span>{{ roleModalError.message }}</span>
+        </div>
+      </div>
+
+      <div class="users-role-list">
+        <label class="users-role-check" *ngFor="let role of availableRoles">
+          <input
+            type="checkbox"
+            [checked]="selectedRoleCodes.has(role.code)"
+            (change)="toggleRoleSelection(role.code)" />
+          <div>
+            <strong>{{ role.name }}</strong> <code class="mono-code">({{ role.code }})</code>
+            <div class="sub-meta">{{ role.description || (role.permissions.length + ' quyền') }}</div>
+          </div>
+        </label>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" (click)="closeRoleModal()">Hủy</button>
+        <button type="button" class="btn btn-primary" (click)="submitRoleAssignment()" [disabled]="savingRoles">
+          {{ savingRoles ? 'Đang lưu...' : 'Lưu vai trò' }}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Status Change Modal -->
+<div class="modal-backdrop" *ngIf="statusTargetUser" (click)="closeStatusModal()">
+  <div class="modal-dialog modal-dialog--sm" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <div>
+        <h3 class="modal-title">Đổi trạng thái — {{ statusTargetUser.username }}</h3>
+        <p class="modal-subtitle">Tài khoản bị khóa sẽ bị chặn ở request kế tiếp ngay lập tức.</p>
+      </div>
+      <button type="button" class="modal-close-btn" (click)="closeStatusModal()" aria-label="Đóng">
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <div *ngIf="statusModalError.message" class="voie-alert voie-alert--error">
+        <div class="voie-alert__content">
+          <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+          <span>{{ statusModalError.message }}</span>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Trạng thái mới</label>
+        <select class="form-control" [(ngModel)]="targetStatus">
+          <option *ngFor="let st of statusOptions" [value]="st.value">{{ st.label }}</option>
+        </select>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" (click)="closeStatusModal()">Hủy</button>
+        <button type="button" class="btn btn-primary" (click)="submitStatusChange()" [disabled]="savingStatus">
+          {{ savingStatus ? 'Đang lưu...' : 'Xác nhận' }}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

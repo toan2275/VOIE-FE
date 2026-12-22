@@ -1,0 +1,45 @@
+.users-title-icon {
+  color: var(--voie-primary);
+  margin-right: 6px;
+}
+
+.users-alert {
+  margin: 14px 18px 0;
+}
+
+.users-self-tag {
+  margin-left: 6px;
+}
+
+.users-role-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.users-role-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.users-role-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--voie-border);
+  background: var(--voie-surface-subtle);
+  cursor: pointer;
+}
+
+.users-role-check input {
+  margin-top: 3px;
+}
+
+.sub-meta {
+  font-size: 12px;
+  color: var(--voie-text-muted);
+  margin-top: 2px;
+}

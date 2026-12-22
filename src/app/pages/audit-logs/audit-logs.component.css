@@ -1,0 +1,57 @@
+.audit-title-icon {
+  color: var(--voie-primary);
+  margin-right: 6px;
+}
+
+.audit-toolbar {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--voie-border-subtle);
+}
+
+.audit-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.audit-alert {
+  margin: 14px 18px 0;
+}
+
+.audit-detail-dialog {
+  width: min(760px, 95vw);
+}
+
+.audit-summary-box {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--voie-surface-subtle);
+  border: 1px solid var(--voie-border);
+  font-size: 13px;
+  margin-bottom: 14px;
+}
+
+.audit-diff-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.audit-json-pre {
+  margin: 6px 0 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--voie-border);
+  background: var(--voie-surface-subtle);
+  font-size: 12px;
+  max-height: 280px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+@media (max-width: 640px) {
+  .audit-diff-grid {
+    grid-template-columns: 1fr;
+  }
+}

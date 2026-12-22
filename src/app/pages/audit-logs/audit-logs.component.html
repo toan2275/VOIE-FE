@@ -1,15 +1,134 @@
-<app-module-scaffold
-  title="Nhật ký Thao tác (Audit Log)"
-  subtitle="Lưu vết mọi thay đổi trên đơn hàng, catalog, bài đăng và phân quyền RBAC"
-  iconClass="fa-solid fa-clipboard-list"
-  moduleBadge="AUDIT TRAIL"
-  backendStatus="Skeleton Ready"
-  controllerRef="AuditLogController (/api/v1/audit-logs)"
-  serviceRef="AuditLogService"
-  entityRef="AuditLog (audit_logs)"
-  [endpoints]="endpoints"
-  [features]="features"
-  [pingLoading]="pingLoading"
-  [pingResult]="pingResult"
-  (testConnection)="onTestConnection()"
-></app-module-scaffold>
+<div class="voie-page">
+  <section class="voie-page-header">
+    <div class="voie-page-header__left">
+      <div>
+        <h2 class="voie-page-title">
+          <i class="fa-solid fa-clipboard-list audit-title-icon" aria-hidden="true"></i>
+          Nhật ký thao tác
+        </h2>
+      </div>
+    </div>
+
+    <div class="voie-page-actions">
+      <span class="badge badge-indigo tabular-nums">Tổng: {{ totalElements }} bản ghi</span>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="loadLogs()" [disabled]="loading">
+        <i class="fa-solid fa-rotate" [ngClass]="{ 'fa-spin': loading }" aria-hidden="true"></i>
+        <span>Làm mới</span>
+      </button>
+    </div>
+  </section>
+
+  <section class="voie-card">
+    <div class="audit-toolbar">
+      <div class="audit-chips">
+        <button
+          *ngFor="let opt of moduleOptions"
+          type="button"
+          class="chip-btn"
+          [class.is-active]="selectedModule === opt.value"
+          (click)="onModuleChange(opt.value)">
+          {{ opt.label }}
+        </button>
+      </div>
+    </div>
+
+    <div *ngIf="errorState.message" class="voie-alert voie-alert--error audit-alert">
+      <div class="voie-alert__content">
+        <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+        <span>{{ errorState.message }}</span>
+      </div>
+    </div>
+
+    <div *ngIf="loading" class="whs-loading">
+      <div class="whs-loading__spinner"></div>
+    </div>
+
+    <div *ngIf="!loading && logs.length === 0" class="voie-empty-state">
+      <i class="fa-regular fa-file-lines empty-icon" aria-hidden="true"></i>
+      <p>Chưa có bản ghi nhật ký nào cho phân hệ đã chọn.</p>
+    </div>
+
+    <div class="table-responsive" *ngIf="!loading && logs.length > 0">
+      <table class="voie-table">
+        <thead>
+          <tr>
+            <th>Thời gian</th>
+            <th>Người thực hiện</th>
+            <th>Phân hệ</th>
+            <th>Hành động</th>
+            <th>Nội dung tóm tắt</th>
+            <th class="col-actions">Chi tiết</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let log of logs">
+            <td class="tabular-nums">{{ log.created_at | date: 'HH:mm:ss dd/MM/yyyy' }}</td>
+            <td><strong>{{ log.actor_username }}</strong></td>
+            <td>
+              <span class="badge" [ngClass]="getModuleBadgeClass(log.module_name)">
+                {{ log.module_name }}
+              </span>
+            </td>
+            <td><code>{{ log.action_name }}</code></td>
+            <td>{{ log.summary }}</td>
+            <td class="col-actions">
+              <button type="button" class="btn btn-secondary btn-sm" (click)="openDetail(log)">
+                Xem JSON
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <app-pagination
+      *ngIf="!loading && totalElements > 0"
+      [page]="page"
+      [pageSize]="size"
+      [totalElements]="totalElements"
+      [pageSizeOptions]="pageSizeOptions"
+      itemLabel="bản ghi"
+      (pageChange)="onPageChange($event)"
+      (pageSizeChange)="onPageSizeChange($event)">
+    </app-pagination>
+  </section>
+</div>
+
+<!-- Audit Log Diff Modal -->
+<div class="modal-backdrop" *ngIf="selectedLog" (click)="closeDetail()">
+  <div class="modal-dialog audit-detail-dialog" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <div>
+        <h3 class="modal-title">Chi tiết nhật ký — {{ selectedLog.action_name }}</h3>
+        <p class="modal-subtitle">
+          {{ selectedLog.actor_username }} • {{ selectedLog.module_name }} •
+          {{ selectedLog.created_at | date: 'HH:mm:ss dd/MM/yyyy' }}
+        </p>
+      </div>
+      <button type="button" class="modal-close-btn" (click)="closeDetail()" aria-label="Đóng">
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <div class="audit-summary-box">
+        <strong>Tóm tắt:</strong> {{ selectedLog.summary }}
+      </div>
+
+      <div class="audit-diff-grid">
+        <div>
+          <span class="form-label">Trước thay đổi (Before JSON)</span>
+          <pre class="audit-json-pre">{{ formatJsonPretty(selectedLog.before_json) }}</pre>
+        </div>
+        <div>
+          <span class="form-label">Sau thay đổi (After JSON)</span>
+          <pre class="audit-json-pre">{{ formatJsonPretty(selectedLog.after_json) }}</pre>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" (click)="closeDetail()">Đóng</button>
+      </div>
+    </div>
+  </div>
+</div>

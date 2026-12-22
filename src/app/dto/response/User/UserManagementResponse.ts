@@ -1,7 +1,9 @@
+export type AccountStatus = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED' | 'DELETED';
+
 export interface UserAccountResponse {
   id: string;
   username: string;
-  status: 'ACTIVE' | 'INACTIVE' | 'LOCKED';
+  status: AccountStatus;
   first_name: string | null;
   last_name: string | null;
   email: string | null;
