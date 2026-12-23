@@ -1,101 +1,680 @@
-<div class="voie-page">
-  <section class="voie-page-header">
-    <div>
-      <h2 class="voie-page-title">Xin chào, {{ username }}</h2>
-      <p class="voie-page-subtitle">
-        Tổng quan tài khoản và danh sách phân hệ trong hệ thống VOIE.
-      </p>
-    </div>
-
-    <div class="voie-page-actions">
-      <span class="badge badge-indigo">{{ roles.join(', ') || 'USER' }}</span>
-      <button type="button" class="btn btn-outline-danger btn-sm" (click)="onLogout()">
-        <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
-        <span>Đăng xuất</span>
-      </button>
-    </div>
-  </section>
-
+<div class="dash-page">
+  <!-- Cảnh báo Backend Offline -->
   <div *ngIf="!healthLoading && healthError" class="voie-alert voie-alert--warning" role="status">
     <div class="voie-alert__content">
       <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
-      <span>Không kết nối được VOIE-BE (<code class="mono-code">/api/v1/health</code>).</span>
+      <span>Không kết nối được VOIE-BE (<code class="mono-code">/api/v1/health</code>). Kiểm tra dịch vụ máy chủ để xem số liệu thực.</span>
     </div>
-    <button type="button" class="btn btn-outline btn-sm" (click)="loadHealth()">Thử lại</button>
+    <button type="button" class="btn btn-outline btn-sm" (click)="refreshAll()">Thử lại</button>
   </div>
 
-  <!-- Compact real-data metrics -->
-  <section class="voie-stats-grid" *ngIf="healthLoading" aria-label="Đang tải dữ liệu">
-    <div class="voie-stat-card" *ngFor="let i of [1, 2, 3, 4]">
-      <div style="width: 100%;">
-        <div class="voie-skeleton" style="width: 45%; height: 11px; margin-bottom: 10px;"></div>
-        <div class="voie-skeleton" style="width: 65%; height: 22px;"></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="voie-stats-grid" *ngIf="!healthLoading">
-    <div class="voie-stat-card">
-      <div>
-        <div class="voie-stat-label">Backend</div>
-        <div class="voie-stat-value">{{ healthError ? 'Offline' : 'Online' }}</div>
-        <div class="voie-stat-meta">{{ healthData?.default_method || 'M3_hybrid_ner_norm' }}</div>
-      </div>
-    </div>
-
-    <div class="voie-stat-card">
-      <div>
-        <div class="voie-stat-label">Sản phẩm</div>
-        <div class="voie-stat-value">{{ healthData?.products_count ?? 0 }}</div>
-        <div class="voie-stat-meta">{{ healthData?.categories_count ?? 0 }} nhóm áo</div>
-      </div>
-    </div>
-
-    <div class="voie-stat-card">
-      <div>
-        <div class="voie-stat-label">LLM Assistant</div>
-        <div class="voie-stat-value dashboard-compact-value">{{ llmSummaryText }}</div>
-        <div class="voie-stat-meta">{{ healthData?.llm?.offline_fallback_available ? 'Fallback sẵn sàng' : 'Chưa cấu hình' }}</div>
-      </div>
-    </div>
-
-    <div class="voie-stat-card">
-      <div>
-        <div class="voie-stat-label">Quyền RBAC</div>
-        <div class="voie-stat-value">{{ permissions.length }}</div>
-        <div class="voie-stat-meta">{{ roles.join(', ') || 'USER' }}</div>
-      </div>
-    </div>
-  </section>
-
-  <div *ngIf="visibleNavSections.length === 0" class="voie-card">
-    <div class="voie-empty-state">
-      <p>Tài khoản chưa có quyền truy cập phân hệ nào.</p>
-    </div>
-  </div>
-
-  <div class="dashboard-sections" *ngIf="visibleNavSections.length > 0">
-    <section class="voie-card" *ngFor="let section of visibleNavSections">
-      <header class="voie-card-header">
-        <h3 class="voie-card-title">{{ section.title }}</h3>
-      </header>
-
-      <div class="voie-card-body">
-        <div class="module-links-grid">
-          <a
-            *ngFor="let item of section.items"
-            [routerLink]="item.route"
-            class="module-link-card">
-            <span class="module-link-icon" aria-hidden="true">
-              <i [class]="item.iconClass"></i>
-            </span>
-            <div class="module-link-info">
-              <strong>{{ item.label }}</strong>
-              <small class="mono-code">{{ item.route }}</small>
-            </div>
-          </a>
+  <!-- Khối chính kiểu Pancake Dashboard -->
+  <div class="dash-shell-card" *ngIf="canReadOrders; else nonOrderRoleFallback">
+    <!-- Banner đầu trang -->
+    <header class="dash-banner">
+      <div class="dash-banner__left">
+        <div class="dash-banner__icon" aria-hidden="true">
+          <i class="fa-solid fa-cart-shopping"></i>
+        </div>
+        <div>
+          <h2 class="dash-banner__title">Kênh bán hàng – Chốt đơn Pancake</h2>
+          <p class="dash-banner__subtitle">
+            Quản lý bài đăng, bình luận và xử lý đơn hàng từ Pancake
+          </p>
         </div>
       </div>
+
+      <div class="dash-banner__right">
+        <button
+          type="button"
+          class="dash-inbox-pill"
+          (click)="goToRoute('/workbench')"
+          title="Mở Hộp thư Pancake AI"
+        >
+          <span class="dash-bell-wrap">
+            <i class="fa-regular fa-bell" aria-hidden="true"></i>
+            <span class="dash-bell-dot" *ngIf="(dashboard?.kpis?.active_conversations || 0) > 0"></span>
+          </span>
+          <span class="tabular-nums">{{ dashboard?.kpis?.active_conversations ?? 0 }} hội thoại mở</span>
+        </button>
+
+        <span class="dash-online-pill" [class.is-offline]="healthError">
+          <i class="fa-solid fa-circle" aria-hidden="true"></i>
+          <span>{{ healthError ? 'Offline' : 'Live DB (' + (healthData?.products_count ?? 0) + ' SP)' }}</span>
+        </span>
+
+        <button
+          type="button"
+          class="dash-refresh-btn"
+          (click)="refreshAll()"
+          [disabled]="dashboardLoading"
+          title="Làm mới dữ liệu từ hệ thống"
+        >
+          <i class="fa-solid fa-rotate" [class.fa-spin]="dashboardLoading" aria-hidden="true"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Thanh tab + Bộ lọc thời gian -->
+    <div class="dash-toolbar">
+      <div class="dash-tabs" role="tablist" aria-label="Phân khu kênh bán">
+        <button
+          type="button"
+          role="tab"
+          class="dash-tab"
+          [class.active]="activeTab === 'posts'"
+          [attr.aria-selected]="activeTab === 'posts'"
+          (click)="setTab('posts')"
+        >
+          <i class="fa-solid fa-bullhorn" aria-hidden="true"></i>
+          <span>Bài đăng bán hàng</span>
+          <span class="dash-tab-count tabular-nums" *ngIf="dashboard">{{ dashboard.kpis.total_posts }}</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          class="dash-tab"
+          [class.active]="activeTab === 'comments'"
+          [attr.aria-selected]="activeTab === 'comments'"
+          (click)="setTab('comments')"
+        >
+          <i class="fa-regular fa-comment-dots" aria-hidden="true"></i>
+          <span>Bình luận khách hàng</span>
+          <span class="dash-tab-count tabular-nums" *ngIf="dashboard">{{ dashboard.kpis.total_comments }}</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          class="dash-tab"
+          [class.active]="activeTab === 'pancake'"
+          [attr.aria-selected]="activeTab === 'pancake'"
+          (click)="setTab('pancake')"
+        >
+          <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+          <span>Chốt đơn Pancake</span>
+        </button>
+      </div>
+
+      <div class="dash-filter-wrap">
+        <button
+          type="button"
+          class="dash-date-btn"
+          (click)="rangeDropdownOpen = !rangeDropdownOpen"
+          [attr.aria-expanded]="rangeDropdownOpen"
+        >
+          <i class="fa-regular fa-calendar" aria-hidden="true"></i>
+          <span>{{ selectedRangeLabel }}</span>
+          <i class="fa-solid fa-chevron-down dash-chevron" aria-hidden="true"></i>
+        </button>
+
+        <div class="dash-dropdown" *ngIf="rangeDropdownOpen" role="menu">
+          <button
+            type="button"
+            role="menuitem"
+            *ngFor="let opt of rangeOptions"
+            [class.selected]="selectedRange === opt.value"
+            (click)="selectRange(opt.value)"
+          >
+            <span>{{ opt.label }}</span>
+            <i class="fa-solid fa-check" *ngIf="selectedRange === opt.value" aria-hidden="true"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cảnh báo lỗi tải dữ liệu (nếu có) -->
+    <div *ngIf="dashboardError" class="voie-alert voie-alert--danger" role="alert">
+      <div class="voie-alert__content">
+        <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+        <span>{{ dashboardError }}</span>
+      </div>
+      <button type="button" class="btn btn-outline btn-sm" (click)="loadDashboard()">Tải lại</button>
+    </div>
+
+    <!-- Hàng 1: 4 Thẻ KPI (hiển thị xuyên suốt 3 tab) -->
+    <section class="dash-kpi-grid" aria-label="Chỉ số tổng quan">
+      <article class="dash-kpi-card" *ngFor="let item of kpis">
+        <div class="dash-kpi-icon" [style.background]="item.iconBg" [style.color]="item.iconColor">
+          <i [class]="item.iconClass" aria-hidden="true"></i>
+        </div>
+        <div class="dash-kpi-body">
+          <div class="dash-kpi-label">{{ item.title }}</div>
+          <div class="dash-kpi-value tabular-nums">{{ item.value }}</div>
+          <div
+            class="dash-kpi-trend"
+            [class.is-up]="item.trendDirection === 'up'"
+            [class.is-down]="item.trendDirection === 'down'"
+          >
+            <i
+              *ngIf="item.trendDirection !== 'neutral'"
+              class="fa-solid"
+              [class.fa-arrow-up]="item.trendDirection === 'up'"
+              [class.fa-arrow-down]="item.trendDirection === 'down'"
+              aria-hidden="true"
+            ></i>
+            <span>{{ item.trendText }}</span>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- TAB: Chốt đơn Pancake (Bố cục chính theo mẫu) -->
+    <ng-container *ngIf="activeTab === 'pancake'">
+      <!-- Hàng 2: Biểu đồ thống kê + Top sản phẩm bán chạy -->
+      <section class="dash-middle-grid">
+        <!-- Card Biểu đồ -->
+        <div class="dash-card">
+          <div class="dash-card-header">
+            <div>
+              <h3 class="dash-card-title">
+                <i class="fa-solid fa-chart-column dash-title-icon" aria-hidden="true"></i>
+                <span>Thống kê đơn hàng</span>
+              </h3>
+              <div class="dash-legend">
+                <span><i class="legend-dot legend-dot--green"></i>Đơn hàng</span>
+                <span><i class="legend-dot legend-dot--blue"></i>Doanh thu (triệu VNĐ)</span>
+              </div>
+            </div>
+
+            <div class="dash-chart-meta" *ngIf="dashboard">
+              <span class="dash-chip-muted">{{ selectedRangeLabel }}</span>
+            </div>
+          </div>
+
+          <div class="dash-chart-stage" *ngIf="chartGeometry.length > 0">
+            <!-- Floating Hover Tooltip giống mockup -->
+            <div
+              class="dash-floating-tooltip"
+              *ngIf="activeChartPoint as active"
+              [style.left.%]="tooltipLeftPercent"
+            >
+              <div class="tt-date">{{ active.point.date_label }}</div>
+              <div class="tt-row">
+                <span>Đơn hàng:</span>
+                <strong class="tabular-nums">{{ active.point.order_count }}</strong>
+                <span class="tt-sub" *ngIf="active.point.confirmed_order_count > 0">
+                  ({{ active.point.confirmed_order_count }} chốt)
+                </span>
+              </div>
+              <div class="tt-row tt-rev">
+                <span>Doanh thu:</span>
+                <strong class="tabular-nums">{{ formatRevenueMillions(active.point.revenue_millions) }}</strong>
+              </div>
+            </div>
+
+            <svg
+              [attr.viewBox]="'0 0 ' + svgWidth + ' ' + svgHeight"
+              class="dash-svg-chart"
+              preserveAspectRatio="none"
+              aria-label="Biểu đồ đơn hàng và doanh thu"
+            >
+              <defs>
+                <linearGradient id="dashBarGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#10b981" />
+                  <stop offset="100%" stop-color="#6ee7b7" />
+                </linearGradient>
+                <linearGradient id="dashLineAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#0ea5e9" stop-opacity="0.14" />
+                  <stop offset="100%" stop-color="#0ea5e9" stop-opacity="0" />
+                </linearGradient>
+              </defs>
+
+              <!-- Grid ngang + Nhãn trục Y -->
+              <g class="dash-grid">
+                <ng-container *ngFor="let tick of yAxisTicks">
+                  <line [attr.x1]="plotLeft" [attr.y1]="tick.y" [attr.x2]="plotRight" [attr.y2]="tick.y" />
+                  <text [attr.x]="plotLeft - 10" [attr.y]="tick.y + 4" text-anchor="end" class="dash-axis-text">
+                    {{ tick.value }}
+                  </text>
+                </ng-container>
+              </g>
+
+              <!-- Vùng highlight nhẹ cho cột đang hover -->
+              <rect
+                *ngIf="activeChartPoint as active"
+                [attr.x]="active.slotX + 2"
+                [attr.y]="plotTop"
+                [attr.width]="active.slotWidth - 4"
+                [attr.height]="plotBottom - plotTop"
+                rx="8"
+                fill="rgba(16, 185, 129, 0.05)"
+              />
+
+              <!-- Vùng mờ dưới đường doanh thu -->
+              <path *ngIf="chartAreaPath" [attr.d]="chartAreaPath" fill="url(#dashLineAreaGrad)" />
+
+              <!-- Cột số đơn hàng -->
+              <g *ngFor="let item of chartGeometry">
+                <rect
+                  [attr.x]="item.barX"
+                  [attr.y]="item.barY"
+                  [attr.width]="item.barX ? (item.cx - item.barX) * 2 : 24"
+                  [attr.height]="item.barHeight"
+                  rx="6"
+                  [attr.fill]="item.point.order_count > 0 ? 'url(#dashBarGrad)' : '#d1fae5'"
+                  [attr.opacity]="hoveredChartIndex === item.index ? 1 : (item.point.order_count > 0 ? 0.88 : 0.45)"
+                />
+                <text
+                  *ngIf="item.showLabel"
+                  [attr.x]="item.cx"
+                  [attr.y]="plotBottom + 20"
+                  text-anchor="middle"
+                  class="dash-axis-text"
+                  [class.is-active]="hoveredChartIndex === item.index"
+                >
+                  {{ item.point.date_label }}
+                </text>
+              </g>
+
+              <!-- Đường doanh thu + Điểm nút -->
+              <polyline
+                *ngIf="chartLinePoints"
+                fill="none"
+                stroke="#0ea5e9"
+                stroke-width="2.4"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                [attr.points]="chartLinePoints"
+              />
+              <g *ngFor="let item of chartGeometry">
+                <circle
+                  [attr.cx]="item.cx"
+                  [attr.cy]="item.lineY"
+                  [attr.r]="hoveredChartIndex === item.index ? 5.5 : 4"
+                  fill="#ffffff"
+                  stroke="#0ea5e9"
+                  [attr.stroke-width]="hoveredChartIndex === item.index ? 3 : 2.2"
+                />
+                <!-- Vùng bắt chuột toàn cột -->
+                <rect
+                  [attr.x]="item.slotX"
+                  [attr.y]="plotTop"
+                  [attr.width]="item.slotWidth"
+                  [attr.height]="plotBottom - plotTop"
+                  fill="transparent"
+                  style="cursor: pointer;"
+                  (mouseenter)="setHoveredPoint(item.index)"
+                  (click)="setHoveredPoint(item.index)"
+                />
+              </g>
+            </svg>
+
+            <div class="dash-chart-zero-hint" *ngIf="!chartHasData">
+              Chưa phát sinh đơn hàng trong khoảng "{{ selectedRangeLabel }}"
+            </div>
+          </div>
+        </div>
+
+        <!-- Card Top sản phẩm bán chạy -->
+        <div class="dash-card">
+          <div class="dash-card-header">
+            <h3 class="dash-card-title">
+              <i class="fa-solid fa-bag-shopping dash-title-icon" aria-hidden="true"></i>
+              <span>Top sản phẩm bán chạy</span>
+            </h3>
+            <a class="dash-link" routerLink="/catalog-variants">Xem tất cả →</a>
+          </div>
+
+          <div class="dash-top-list" *ngIf="topProducts.length > 0; else emptyTopProducts">
+            <div class="dash-top-item" *ngFor="let prod of topProducts">
+              <span
+                class="dash-rank"
+                [class.rank-1]="prod.rank === 1"
+                [class.rank-2]="prod.rank === 2"
+                [class.rank-3]="prod.rank === 3"
+              >
+                {{ prod.rank }}
+              </span>
+
+              <div class="dash-prod-thumb">
+                <img
+                  *ngIf="hasValidProductImage(prod); else shirtSvgFallback"
+                  [src]="resolveImageUrl(prod.image_url)"
+                  [alt]="prod.product_name"
+                  (error)="markProductImageBroken(prod.sku || prod.product_name)"
+                />
+                <ng-template #shirtSvgFallback>
+                  <svg viewBox="0 0 36 36" class="dash-shirt-svg" aria-hidden="true">
+                    <path
+                      d="M11 7 L14 6 C15 8.2 21 8.2 22 6 L25 7 L31 12 L27.5 16.5 L25 14.5 L25 29 L11 29 L11 14.5 L8.5 16.5 L5 12 Z"
+                      [attr.fill]="prod.rank === 1 ? '#1e293b' : (prod.rank === 2 ? '#475569' : '#64748b')"
+                    />
+                  </svg>
+                </ng-template>
+              </div>
+
+              <div class="dash-prod-info">
+                <div class="dash-prod-title" [title]="prod.product_name">
+                  {{ prod.product_name }}
+                </div>
+                <div class="dash-prod-sub">
+                  <ng-container *ngIf="prod.sold_quantity > 0; else pendingQtyOnly">
+                    Đã bán: <strong class="tabular-nums">{{ prod.sold_quantity }}</strong>
+                    <span *ngIf="prod.pending_quantity > 0"> · {{ prod.pending_quantity }} chờ duyệt</span>
+                  </ng-container>
+                  <ng-template #pendingQtyOnly>
+                    Đang đặt (chờ duyệt): <strong class="tabular-nums">{{ prod.pending_quantity }}</strong>
+                  </ng-template>
+                </div>
+              </div>
+
+              <span class="dash-share-pill tabular-nums">{{ prod.share_percent.toFixed(1) }}%</span>
+            </div>
+          </div>
+
+          <ng-template #emptyTopProducts>
+            <div class="dash-empty-box">
+              <i class="fa-solid fa-shirt" aria-hidden="true"></i>
+              <p>Chưa có sản phẩm nào được đặt trong "{{ selectedRangeLabel }}".</p>
+              <button type="button" class="btn btn-outline btn-sm" (click)="goToRoute('/catalog')">
+                Xem Catalog sản phẩm
+              </button>
+            </div>
+          </ng-template>
+        </div>
+      </section>
+
+      <!-- Hàng 3: Bình luận nổi bật + Đơn hàng gần đây -->
+      <section class="dash-bottom-grid">
+        <!-- Bảng Danh sách bình luận nổi bật -->
+        <div class="dash-card">
+          <div class="dash-card-header">
+            <h3 class="dash-card-title">
+              <i class="fa-solid fa-comments dash-title-icon" aria-hidden="true"></i>
+              <span>Danh sách bình luận nổi bật</span>
+            </h3>
+            <a class="dash-link" routerLink="/sale-posts">Xem tất cả →</a>
+          </div>
+
+          <div class="table-responsive" *ngIf="featuredComments.length > 0; else emptyComments">
+            <table class="dash-table">
+              <thead>
+                <tr>
+                  <th>Khách hàng</th>
+                  <th>Nội dung bình luận</th>
+                  <th>Trạng thái</th>
+                  <th class="text-right">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let c of featuredComments; let i = index">
+                  <td>
+                    <div class="dash-user-cell">
+                      <span class="dash-avatar" [style.background]="getAvatarBg(i)">
+                        {{ getInitial(c.author_name) }}
+                      </span>
+                      <span class="dash-user-name">{{ c.author_name }}</span>
+                    </div>
+                  </td>
+                  <td>
+                    <div class="dash-comment-text" [title]="c.comment_text">
+                      {{ c.comment_text }}
+                    </div>
+                  </td>
+                  <td>
+                    <span class="dash-pill" [ngClass]="getCommentStatusClass(c)">
+                      {{ getCommentStatusLabel(c) }}
+                    </span>
+                  </td>
+                  <td class="text-right">
+                    <button type="button" class="dash-btn-mini" (click)="openCommentSource(c)">
+                      <span>Xem</span>
+                      <i class="fa-solid fa-angle-right" aria-hidden="true"></i>
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <ng-template #emptyComments>
+            <div class="dash-empty-box">
+              <i class="fa-regular fa-comment-dots" aria-hidden="true"></i>
+              <p>Chưa có bình luận nào trong "{{ selectedRangeLabel }}".</p>
+              <button type="button" class="btn btn-outline btn-sm" (click)="goToRoute('/sale-posts')">
+                Đi tới Bài đăng & Bình luận
+              </button>
+            </div>
+          </ng-template>
+        </div>
+
+        <!-- Bảng Đơn hàng gần đây -->
+        <div class="dash-card">
+          <div class="dash-card-header">
+            <h3 class="dash-card-title">
+              <i class="fa-solid fa-receipt dash-title-icon" aria-hidden="true"></i>
+              <span>Đơn hàng gần đây <span class="dash-muted-inline">(từ Pancake)</span></span>
+            </h3>
+            <a class="dash-link" routerLink="/orders">Xem tất cả →</a>
+          </div>
+
+          <div class="table-responsive" *ngIf="recentOrders.length > 0; else emptyOrders">
+            <table class="dash-table">
+              <thead>
+                <tr>
+                  <th>Mã đơn</th>
+                  <th>Khách hàng</th>
+                  <th>Sản phẩm</th>
+                  <th>Tổng tiền</th>
+                  <th>Trạng thái</th>
+                  <th class="text-right">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let o of recentOrders">
+                  <td class="dash-code-cell mono-code">#{{ o.order_code }}</td>
+                  <td class="dash-customer-cell">{{ o.customer_name }}</td>
+                  <td>
+                    <div class="dash-order-prod" [title]="o.product_summary">
+                      {{ o.product_summary }}
+                    </div>
+                  </td>
+                  <td class="dash-price-cell tabular-nums">{{ formatCurrency(o.total_amount_vnd) }}</td>
+                  <td>
+                    <span class="dash-pill" [ngClass]="getOrderStatusClass(o.status)">
+                      {{ getOrderStatusLabel(o.status) }}
+                    </span>
+                  </td>
+                  <td class="text-right">
+                    <div class="dash-actions-inline">
+                      <button
+                        *ngIf="o.status === 'PENDING_REVIEW' && canReviewOrders"
+                        type="button"
+                        class="dash-btn-mini dash-btn-approve"
+                        [disabled]="approvingOrderId === o.id"
+                        (click)="approveOrder(o)"
+                      >
+                        <i
+                          class="fa-solid"
+                          [class.fa-spinner]="approvingOrderId === o.id"
+                          [class.fa-spin]="approvingOrderId === o.id"
+                          [class.fa-check]="approvingOrderId !== o.id"
+                          aria-hidden="true"
+                        ></i>
+                        <span>Duyệt</span>
+                      </button>
+                      <button type="button" class="dash-btn-mini" (click)="openOrderDetail()">
+                        <span>Xem</span>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <ng-template #emptyOrders>
+            <div class="dash-empty-box">
+              <i class="fa-solid fa-box-open" aria-hidden="true"></i>
+              <p>Chưa có đơn hàng nào trong "{{ selectedRangeLabel }}".</p>
+              <button type="button" class="btn btn-outline btn-sm" (click)="goToRoute('/workbench')">
+                Mở Chốt đơn Pancake
+              </button>
+            </div>
+          </ng-template>
+        </div>
+      </section>
+    </ng-container>
+
+    <!-- TAB: Bài đăng bán hàng -->
+    <section class="dash-card dash-subtab-panel" *ngIf="activeTab === 'posts'">
+      <div class="dash-card-header">
+        <div>
+          <h3 class="dash-card-title">
+            <i class="fa-solid fa-bullhorn dash-title-icon" aria-hidden="true"></i>
+            <span>Bài đăng bán hàng gần đây ({{ recentPosts.length }})</span>
+          </h3>
+          <p class="dash-panel-desc">Dữ liệu thực tế từ phân hệ Bài đăng & Bình luận trong "{{ selectedRangeLabel }}".</p>
+        </div>
+        <a class="dash-link" routerLink="/sale-posts">Mở quản lý Bài đăng →</a>
+      </div>
+
+      <div class="table-responsive" *ngIf="recentPosts.length > 0; else emptyPostsTab">
+        <table class="dash-table">
+          <thead>
+            <tr>
+              <th>Mã bài</th>
+              <th>Tiêu đề & Sản phẩm</th>
+              <th>Kênh</th>
+              <th>Giá bán</th>
+              <th>Bình luận / Đơn</th>
+              <th class="text-right">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let p of recentPosts">
+              <td class="dash-code-cell mono-code">{{ p.post_code }}</td>
+              <td>
+                <div class="dash-post-title">{{ p.title }}</div>
+                <div class="dash-prod-sub" *ngIf="p.product_name">{{ p.product_sku }} · {{ p.product_name }}</div>
+              </td>
+              <td>
+                <span class="dash-pill pill-blue">{{ p.platform || 'INTERNAL' }}</span>
+              </td>
+              <td class="dash-price-cell tabular-nums">{{ formatCurrency(p.price_vnd) }}</td>
+              <td class="tabular-nums">
+                <strong>{{ p.comment_count }}</strong> bình luận ·
+                <span class="dash-green-text">{{ p.order_comment_count }} đơn</span>
+              </td>
+              <td class="text-right">
+                <button
+                  type="button"
+                  class="dash-btn-mini"
+                  (click)="goToRoute('/sale-posts')"
+                >
+                  Chi tiết
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <ng-template #emptyPostsTab>
+        <div class="dash-empty-box">
+          <i class="fa-solid fa-bullhorn" aria-hidden="true"></i>
+          <p>Chưa có bài đăng nào trong "{{ selectedRangeLabel }}".</p>
+          <button type="button" class="btn btn-primary btn-sm" (click)="goToRoute('/sale-posts')">
+            Tạo hoặc đồng bộ bài đăng
+          </button>
+        </div>
+      </ng-template>
+    </section>
+
+    <!-- TAB: Bình luận khách hàng -->
+    <section class="dash-card dash-subtab-panel" *ngIf="activeTab === 'comments'">
+      <div class="dash-card-header">
+        <div>
+          <h3 class="dash-card-title">
+            <i class="fa-regular fa-comment-dots dash-title-icon" aria-hidden="true"></i>
+            <span>Luồng bình luận khách hàng ({{ featuredComments.length }})</span>
+          </h3>
+          <p class="dash-panel-desc">Phân loại AI Intent và trạng thái phản hồi CSKH theo thời gian thực.</p>
+        </div>
+        <div class="dash-actions-inline">
+          <a class="dash-link" routerLink="/sale-posts">Mở xử lý Bình luận →</a>
+          <a class="dash-link" routerLink="/workbench">Mở Pancake AI →</a>
+        </div>
+      </div>
+
+      <div class="table-responsive" *ngIf="featuredComments.length > 0; else emptyCommentsTab">
+        <table class="dash-table">
+          <thead>
+            <tr>
+              <th>Khách hàng</th>
+              <th>Bài đăng</th>
+              <th>Nội dung bình luận</th>
+              <th>Ý định AI</th>
+              <th>Trạng thái</th>
+              <th class="text-right">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let c of featuredComments; let i = index">
+              <td>
+                <div class="dash-user-cell">
+                  <span class="dash-avatar" [style.background]="getAvatarBg(i)">
+                    {{ getInitial(c.author_name) }}
+                  </span>
+                  <span class="dash-user-name">{{ c.author_name }}</span>
+                </div>
+              </td>
+              <td class="mono-code">{{ c.post_code || '—' }}</td>
+              <td>
+                <div class="dash-comment-text">{{ c.comment_text }}</div>
+              </td>
+              <td>
+                <span class="dash-pill pill-slate">{{ getIntentLabel(c.intent) }}</span>
+              </td>
+              <td>
+                <span class="dash-pill" [ngClass]="getCommentStatusClass(c)">
+                  {{ getCommentStatusLabel(c) }}
+                </span>
+              </td>
+              <td class="text-right">
+                <button type="button" class="dash-btn-mini" (click)="openCommentSource(c)">
+                  Mở bài đăng
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <ng-template #emptyCommentsTab>
+        <div class="dash-empty-box">
+          <i class="fa-regular fa-comment-dots" aria-hidden="true"></i>
+          <p>Chưa có bình luận khách hàng nào trong "{{ selectedRangeLabel }}".</p>
+          <button type="button" class="btn btn-outline btn-sm" (click)="goToRoute('/sale-posts')">
+            Xem bài đăng & bình luận
+          </button>
+        </div>
+      </ng-template>
     </section>
   </div>
+
+  <!-- Fallback cho tài khoản không có quyền xem đơn hàng -->
+  <ng-template #nonOrderRoleFallback>
+    <div class="dash-card">
+      <div class="dash-card-header">
+        <div>
+          <h3 class="dash-card-title">Lối tắt phân hệ VOIE</h3>
+          <p class="dash-panel-desc">Chọn phân hệ được cấp quyền cho tài khoản {{ username }}.</p>
+        </div>
+      </div>
+      <div class="dash-fallback-grid">
+        <ng-container *ngFor="let section of visibleNavSections">
+          <a *ngFor="let item of section.items" [routerLink]="item.route" class="dash-fallback-link">
+            <i [class]="item.icon" aria-hidden="true"></i>
+            <div>
+              <div class="dash-prod-title">{{ item.label }}</div>
+              <div class="dash-prod-sub">{{ section.title }}</div>
+            </div>
+          </a>
+        </ng-container>
+      </div>
+    </div>
+  </ng-template>
 </div>
