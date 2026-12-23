@@ -158,7 +158,7 @@ export class ChannelsComponent implements OnInit {
       next: () => {
         this.savingChannel = false;
         this.closeModal();
-        this.toastr.success('Đã lưu cấu hình kênh bán & bảo mật token.');
+        this.toastr.success('Đã lưu cấu hình kênh bán thành công.');
         this.loadChannels();
       },
       error: (err) => {

@@ -22,6 +22,15 @@ import {
   resolvePostImages,
   toUiError
 } from '../../helper/catalog-utils';
+import {
+  getCommentIntentBadgeClass,
+  getCommentIntentLabel,
+  getPlatformLabel as getPlatformLabelHelper,
+  getPostStatusBadgeClass as getPostStatusBadgeClassHelper,
+  getPostStatusLabel as getPostStatusLabelHelper,
+  getReplyStatusBadgeClass as getReplyStatusBadgeClassHelper,
+  getReplyStatusLabel as getReplyStatusLabelHelper
+} from '../../helper/status-display-utils';
 import { CommentIntent } from '../../helper/enums/CommentIntent';
 import { CommentReplyStatus } from '../../helper/enums/CommentReplyStatus';
 import { PostPlatform } from '../../helper/enums/PostPlatform';
@@ -875,92 +884,31 @@ export class SalePostsComponent implements OnInit, OnDestroy {
   }
 
   getPlatformLabel(platform: PostPlatform): string {
-    switch (platform) {
-      case 'FACEBOOK':
-        return 'Facebook';
-      case 'MULTI_CHANNEL':
-        return 'Đa kênh';
-      default:
-        return 'Cửa hàng';
-    }
+    return getPlatformLabelHelper(platform);
   }
 
   getPostStatusLabel(status: PostStatus): string {
-    switch (status) {
-      case 'PUBLISHED':
-        return 'Đang đăng';
-      case 'DRAFT':
-        return 'Bản nháp';
-      default:
-        return 'Lưu trữ';
-    }
+    return getPostStatusLabelHelper(status);
   }
 
   getPostStatusBadgeClass(status: PostStatus): string {
-    switch (status) {
-      case 'PUBLISHED':
-        return 'badge-success';
-      case 'DRAFT':
-        return 'badge-warning';
-      default:
-        return 'badge-draft';
-    }
+    return getPostStatusBadgeClassHelper(status);
   }
 
   getIntentLabel(intent: CommentIntent): string {
-    switch (intent) {
-      case 'ORDER_INTENT':
-        return 'Có nhu cầu mua';
-      case 'PRODUCT_INQUIRY':
-        return 'Hỏi sản phẩm';
-      case 'OUT_OF_CATALOG':
-        return 'Ngoài Catalog';
-      default:
-        return 'Tương tác chung';
-    }
+    return getCommentIntentLabel(intent);
   }
 
   getIntentBadgeClass(intent: CommentIntent): string {
-    switch (intent) {
-      case 'ORDER_INTENT':
-        return 'badge-indigo';
-      case 'PRODUCT_INQUIRY':
-        return 'badge-info';
-      case 'OUT_OF_CATALOG':
-        return 'badge-danger';
-      default:
-        return 'badge-draft';
-    }
+    return getCommentIntentBadgeClass(intent);
   }
 
   getReplyStatusLabel(status: CommentReplyStatus): string {
-    switch (status) {
-      case 'DRAFT_GENERATED':
-        return 'Đã lên đơn nháp';
-      case 'REPLIED':
-        return 'Đã trả lời';
-      case 'PENDING':
-        return 'Chờ xử lý';
-      case 'FAILED':
-        return 'Gửi lỗi';
-      default:
-        return 'Bỏ qua';
-    }
+    return getReplyStatusLabelHelper(status);
   }
 
   getReplyStatusBadgeClass(status: CommentReplyStatus): string {
-    switch (status) {
-      case 'REPLIED':
-        return 'badge-success';
-      case 'DRAFT_GENERATED':
-        return 'badge-indigo';
-      case 'PENDING':
-        return 'badge-warning';
-      case 'FAILED':
-        return 'badge-danger';
-      default:
-        return 'badge-draft';
-    }
+    return getReplyStatusBadgeClassHelper(status);
   }
 
   readExtractedString(comment: PostCommentResponse, key: string): string | null {
