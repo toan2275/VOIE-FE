@@ -1,15 +1,171 @@
-<app-module-scaffold
-  title="Phân quyền RBAC"
-  subtitle="Quản trị vai trò, danh mục quyền PERM_* và ma trận gán quyền toàn hệ thống"
-  iconClass="fa-solid fa-user-shield"
-  moduleBadge="RBAC MATRIX"
-  backendStatus="Skeleton Ready"
-  controllerRef="RbacController (/api/v1/rbac)"
-  serviceRef="RbacService"
-  entityRef="Role, Permission, RoleHasPermission"
-  [endpoints]="endpoints"
-  [features]="features"
-  [pingLoading]="pingLoading"
-  [pingResult]="pingResult"
-  (testConnection)="onTestConnection()"
-></app-module-scaffold>
+<div class="voie-page">
+  <section class="voie-page-header">
+    <div class="voie-page-header__left">
+      <div>
+        <h2 class="voie-page-title">
+          <i class="fa-solid fa-user-shield rbac-title-icon" aria-hidden="true"></i>
+          Phân quyền RBAC
+        </h2>
+      </div>
+    </div>
+
+    <div class="voie-page-actions">
+      <span class="badge badge-indigo tabular-nums">{{ roles.length }} vai trò • {{ permissions.length }} quyền</span>
+      <button type="button" class="btn btn-primary btn-sm" (click)="openCreateRoleModal()">
+        <i class="fa-solid fa-plus" aria-hidden="true"></i>
+        <span>Tạo vai trò mới</span>
+      </button>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="loadRbacMatrix()" [disabled]="loading">
+        <i class="fa-solid fa-rotate" [ngClass]="{ 'fa-spin': loading }" aria-hidden="true"></i>
+        <span>Làm mới</span>
+      </button>
+    </div>
+  </section>
+
+  <div *ngIf="errorState.message" class="voie-alert voie-alert--error">
+    <div class="voie-alert__content">
+      <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+      <span>{{ errorState.message }}</span>
+    </div>
+  </div>
+
+  <!-- Role Summary Cards -->
+  <section class="rbac-role-grid" *ngIf="!loading && roles.length > 0">
+    <article class="voie-card rbac-role-card" *ngFor="let role of roles">
+      <div class="rbac-role-head">
+        <div>
+          <strong>{{ role.name }}</strong>
+          <div><code class="mono-code">{{ role.code }}</code></div>
+        </div>
+        <button type="button" class="btn btn-outline-warning btn-xs" (click)="openEditRoleModal(role)">
+          <i class="fa-solid fa-pen" aria-hidden="true"></i>
+          <span>Sửa quyền</span>
+        </button>
+      </div>
+      <p class="rbac-role-desc">{{ role.description || 'Vai trò hệ thống VOIE' }}</p>
+      <div class="rbac-role-foot">
+        <span class="badge badge-indigo tabular-nums">{{ role.permissions.length }} / {{ permissions.length }} quyền</span>
+        <span *ngIf="role.is_default" class="badge badge-draft">Mặc định</span>
+      </div>
+    </article>
+  </section>
+
+  <!-- Role x Permission Matrix Table -->
+  <section class="voie-card">
+    <header class="voie-card-header">
+      <h3 class="voie-card-title">Ma trận Vai trò × Quyền hệ thống</h3>
+    </header>
+
+    <div *ngIf="loading" class="whs-loading">
+      <div class="whs-loading__spinner"></div>
+    </div>
+
+    <div class="table-responsive" *ngIf="!loading && permissions.length > 0">
+      <table class="voie-table rbac-matrix-table">
+        <thead>
+          <tr>
+            <th>Quyền chức năng</th>
+            <th>Phân hệ</th>
+            <th class="col-center" *ngFor="let role of roles">{{ role.name }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let perm of permissions">
+            <td>
+              <strong>{{ getPermissionLabel(perm) }}</strong>
+              <div class="sub-meta">{{ perm.description || perm.name }}</div>
+            </td>
+            <td><span class="badge badge-draft">{{ getResourceLabel(perm.resource) }}</span></td>
+            <td class="col-center" *ngFor="let role of roles">
+              <i
+                *ngIf="roleHasPermission(role, perm.code); else noPermTpl"
+                class="fa-solid fa-circle-check rbac-check-yes"
+                title="Có quyền"
+                aria-label="Có quyền"></i>
+              <ng-template #noPermTpl>
+                <span class="rbac-check-no">—</span>
+              </ng-template>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<!-- Create / Edit Role Modal -->
+<div class="modal-backdrop" *ngIf="modalOpen" (click)="closeModal()">
+  <div class="modal-dialog rbac-modal-dialog" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <div>
+        <h3 class="modal-title">{{ isEditMode ? 'Chỉnh sửa quyền vai trò' : 'Tạo vai trò RBAC mới' }}</h3>
+      </div>
+      <button type="button" class="modal-close-btn" (click)="closeModal()" aria-label="Đóng">
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      </button>
+    </div>
+
+    <div class="modal-body rbac-modal-body">
+      <div *ngIf="formError.message" class="voie-alert voie-alert--error">
+        <div class="voie-alert__content">
+          <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+          <span>{{ formError.message }}</span>
+        </div>
+      </div>
+
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label">Mã vai trò <span class="req">*</span></label>
+          <input
+            type="text"
+            class="form-control"
+            [(ngModel)]="formCode"
+            [readonly]="isEditMode"
+            placeholder="VD: ROLE_WAREHOUSE" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Tên hiển thị <span class="req">*</span></label>
+          <input
+            type="text"
+            class="form-control"
+            [(ngModel)]="formName"
+            placeholder="VD: Quản lý kho" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Mô tả</label>
+        <input
+          type="text"
+          class="form-control"
+          [(ngModel)]="formDescription"
+          placeholder="Mô tả phạm vi công việc của vai trò này" />
+      </div>
+
+      <div class="rbac-perm-groups">
+        <div class="rbac-perm-group" *ngFor="let grp of permissionGroups">
+          <div class="rbac-perm-group-title">{{ getResourceLabel(grp.resource) }}</div>
+          <div class="rbac-perm-grid">
+            <label class="rbac-perm-check" *ngFor="let perm of grp.items">
+              <input
+                type="checkbox"
+                [checked]="selectedPermCodes.has(perm.code)"
+                (change)="togglePermission(perm.code)" />
+              <div>
+                <strong>{{ getPermissionLabel(perm) }}</strong>
+                <div class="sub-meta">{{ perm.description || perm.name }}</div>
+              </div>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" (click)="closeModal()">Hủy</button>
+        <button type="button" class="btn btn-primary" (click)="submitRole()" [disabled]="savingRole">
+          {{ savingRole ? 'Đang lưu...' : 'Lưu vai trò' }}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

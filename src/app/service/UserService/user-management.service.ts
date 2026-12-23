@@ -5,7 +5,7 @@ import { BaseURL } from '../../../environments/BaseURL';
 import { AssignRolesRequest, UpdateUserProfileRequest } from '../../dto/request/User/UserManagementRequest';
 import { ApiResponse } from '../../dto/response/ApiResponse';
 import { PageResponse } from '../../dto/response/PageResponse';
-import { UserAccountResponse } from '../../dto/response/User/UserManagementResponse';
+import { AccountStatus, UserAccountResponse } from '../../dto/response/User/UserManagementResponse';
 
 @Injectable({
   providedIn: 'root'
@@ -28,7 +28,7 @@ export class UserManagementService {
     return this.http.get<ApiResponse<PageResponse<UserAccountResponse>>>(this.apiUrl, { params });
   }
 
-  updateUserStatus(userId: string, status: 'ACTIVE' | 'INACTIVE' | 'LOCKED'): Observable<ApiResponse<UserAccountResponse>> {
+  updateUserStatus(userId: string, status: AccountStatus): Observable<ApiResponse<UserAccountResponse>> {
     const params = new HttpParams().set('status', status);
     return this.http.patch<ApiResponse<UserAccountResponse>>(
       `${this.apiUrl}/${encodeURIComponent(userId)}/status`,

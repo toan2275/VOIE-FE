@@ -6,5 +6,7 @@ export interface AuditLogResponse {
   entity_type: string;
   entity_id: string | null;
   summary: string;
+  before_json?: string | null;
+  after_json?: string | null;
   created_at: string;
 }

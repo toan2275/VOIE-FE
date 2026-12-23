@@ -17,8 +17,12 @@ export class ReportService {
 
   constructor(private http: HttpClient) {}
 
-  getSummary(): Observable<ApiResponse<ReportSummaryResponse>> {
-    return this.http.get<ApiResponse<ReportSummaryResponse>>(`${this.apiUrl}/summary`);
+  getSummary(days?: number | null): Observable<ApiResponse<ReportSummaryResponse>> {
+    let params = new HttpParams();
+    if (days && days > 0) {
+      params = params.set('days', days.toString());
+    }
+    return this.http.get<ApiResponse<ReportSummaryResponse>>(`${this.apiUrl}/summary`, { params });
   }
 
   getDashboard(range: DashboardRange = '7d'): Observable<ApiResponse<ReportDashboardResponse>> {
