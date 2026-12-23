@@ -45,6 +45,16 @@ import {
   resolveOrderLineVariantMatch,
   toUiError
 } from '../../helper/catalog-utils';
+import {
+  buildSafeEvidenceSpans as buildEvidenceSpansHelper,
+  getConversationStatusBadgeClass,
+  getConversationStatusLabel,
+  getFieldStatusBadgeClass,
+  getFieldStatusLabel as getFieldStatusLabelHelper,
+  getLinkedOrderAlertClass as getLinkedOrderAlertClassHelper,
+  getLinkedOrderBadgeClass as getLinkedOrderBadgeClassHelper,
+  getLinkedOrderLabel as getLinkedOrderLabelHelper
+} from '../../helper/status-display-utils';
 import { CatalogService } from '../../service/CatalogService/catalog.service';
 import { CatalogVariantService } from '../../service/CatalogVariantService/catalog-variant.service';
 import { ConversationInboxService } from '../../service/ConversationService/conversation-inbox.service';
@@ -1252,45 +1262,7 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
   }
 
   private buildSafeEvidenceSpans(rawMessage: string): EvidenceSpanRequest[] {
-    if (!this.m3Extraction?.turns?.length || !rawMessage) {
-      return [];
-    }
-    const validLabels = new Set<string>([
-      'ITEM',
-      'ATTR_COLOR',
-      'ATTR_SIZE',
-      'QTY',
-      'NAME',
-      'PHONE',
-      'ADDR',
-      'TIME',
-      'PRICE_NOTE'
-    ]);
-    const collected: EvidenceSpanRequest[] = [];
-    let searchCursor = 0;
-
-    for (const turn of this.m3Extraction.turns) {
-      for (const span of turn.spans || []) {
-        if (!validLabels.has(span.label) || !span.text || span.text.length > 500) {
-          continue;
-        }
-        const idx = rawMessage.indexOf(span.text, searchCursor);
-        const fallbackIdx = idx >= 0 ? idx : rawMessage.indexOf(span.text);
-        if (fallbackIdx >= 0 && fallbackIdx + span.text.length <= rawMessage.length) {
-          collected.push({
-            label: span.label as EntityLabel,
-            start_offset: fallbackIdx,
-            end_offset: fallbackIdx + span.text.length,
-            span_text: span.text,
-            confidence: span.confidence ?? 0.9
-          });
-          if (idx >= 0) {
-            searchCursor = idx + span.text.length;
-          }
-        }
-      }
-    }
-    return collected;
+    return buildEvidenceSpansHelper(this.m3Extraction, rawMessage);
   }
 
   // ─── Presentation Helpers ───────────────────────────────────────────────────
@@ -1323,59 +1295,19 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
   }
 
   getFieldStatusClass(status?: FieldStatus | null): string {
-    switch (status) {
-      case 'FOUND':
-        return 'badge-success';
-      case 'AMBIGUOUS':
-        return 'badge-warning';
-      case 'OUT_OF_CATALOG':
-        return 'badge-danger';
-      default:
-        return 'badge-draft';
-    }
+    return getFieldStatusBadgeClass(status);
   }
 
   getFieldStatusLabel(status?: FieldStatus | null): string {
-    switch (status) {
-      case 'FOUND':
-        return 'Đã tìm thấy';
-      case 'AMBIGUOUS':
-        return 'Mơ hồ';
-      case 'OUT_OF_CATALOG':
-        return 'Ngoài danh mục';
-      default:
-        return 'Còn thiếu';
-    }
+    return getFieldStatusLabelHelper(status);
   }
 
   getStatusBadgeClass(status?: ConversationStatus | null): string {
-    switch (status) {
-      case 'OPEN':
-        return 'badge-warning';
-      case 'IN_PROGRESS':
-        return 'badge-info';
-      case 'CONVERTED_TO_ORDER':
-        return 'badge-indigo';
-      case 'CLOSED':
-        return 'badge-draft';
-      default:
-        return 'badge-draft';
-    }
+    return getConversationStatusBadgeClass(status);
   }
 
   getStatusLabel(status?: ConversationStatus | null): string {
-    switch (status) {
-      case 'OPEN':
-        return 'Chờ phản hồi';
-      case 'IN_PROGRESS':
-        return 'Đang tư vấn';
-      case 'CONVERTED_TO_ORDER':
-        return 'Chờ duyệt đơn';
-      case 'CLOSED':
-        return 'Đã đóng';
-      default:
-        return 'Mở';
-    }
+    return getConversationStatusLabel(status);
   }
 
   getLinkedOrderStatus(conv?: ConversationSessionResponse | null): OrderStatus | null {
@@ -1389,47 +1321,15 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
   }
 
   getLinkedOrderBadgeClass(orderStatus?: OrderStatus | null): string {
-    switch (orderStatus) {
-      case 'CONFIRMED':
-        return 'badge-success';
-      case 'REJECTED':
-        return 'badge-danger';
-      case 'CANCELLED':
-        return 'badge-draft';
-      case 'PENDING_REVIEW':
-        return 'badge-warning';
-      default:
-        return 'badge-indigo';
-    }
+    return getLinkedOrderBadgeClassHelper(orderStatus);
   }
 
   getLinkedOrderLabel(orderStatus?: OrderStatus | null): string {
-    switch (orderStatus) {
-      case 'CONFIRMED':
-        return 'Đã chốt đơn';
-      case 'REJECTED':
-        return 'Đã từ chối';
-      case 'CANCELLED':
-        return 'Đã hủy';
-      case 'PENDING_REVIEW':
-        return 'Chờ duyệt';
-      default:
-        return 'Đã lên đơn';
-    }
+    return getLinkedOrderLabelHelper(orderStatus);
   }
 
   getLinkedOrderAlertClass(orderStatus?: OrderStatus | null): string {
-    switch (orderStatus) {
-      case 'CONFIRMED':
-        return 'voie-alert--success';
-      case 'REJECTED':
-        return 'voie-alert--error';
-      case 'PENDING_REVIEW':
-      case 'CANCELLED':
-        return 'voie-alert--warning';
-      default:
-        return 'voie-alert--info';
-    }
+    return getLinkedOrderAlertClassHelper(orderStatus);
   }
 
   private getFieldVal(field?: FieldResultResponse): string {
