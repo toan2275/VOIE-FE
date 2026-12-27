@@ -63,7 +63,7 @@ const routes: Routes = [
     canActivate: [AuthGuard],
     data: {
       title: 'Bảng điểm thực nghiệm',
-      subtitle: 'Khung module đánh giá hiệu năng mô hình NLP'
+      subtitle: 'So sánh M1/M2/M3 theo tập chuẩn, nhãn thực thể & đánh giá trực tiếp engine M3'
     }
   },
   {
