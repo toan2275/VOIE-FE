@@ -1,9 +1,11 @@
-import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { BaseURL } from '../../../environments/BaseURL';
 import { ApiResponse } from '../../dto/response/ApiResponse';
 import {
+  BenchmarkEvaluateRequest,
+  BenchmarkLiveEvalResponse,
   BenchmarksResponse,
   ConversationsDocResponse,
   QuickSamplesResponse
@@ -27,5 +29,14 @@ export class ReferenceDataService {
 
   getBenchmarks(): Observable<ApiResponse<BenchmarksResponse>> {
     return this.http.get<ApiResponse<BenchmarksResponse>>(`${this.apiUrl}benchmarks`);
+  }
+
+  evaluateLiveM3(
+    request: BenchmarkEvaluateRequest = {}
+  ): Observable<ApiResponse<BenchmarkLiveEvalResponse>> {
+    return this.http.post<ApiResponse<BenchmarkLiveEvalResponse>>(
+      `${this.apiUrl}benchmarks/evaluate`,
+      request
+    );
   }
 }
