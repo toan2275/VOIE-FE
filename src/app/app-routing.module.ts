@@ -102,7 +102,7 @@ const routes: Routes = [
     canActivate: [AuthGuard],
     data: {
       title: 'Dữ liệu HITL AI',
-      subtitle: 'Khung module thu thập phản hồi sửa sai & dataset',
+      subtitle: 'Thu thập phản hồi chỉnh sửa của nhân viên & xuất dataset tái huấn luyện',
       permissions: ['PERM_ORDER_REVIEW']
     }
   },
@@ -192,7 +192,7 @@ const routes: Routes = [
     canActivate: [AuthGuard],
     data: {
       title: 'Hồ sơ & Quyền',
-      subtitle: 'Khung module thông tin tài khoản & RBAC'
+      subtitle: 'Thông tin cá nhân, vai trò và quyền truy cập RBAC'
     }
   },
   {
@@ -201,7 +201,7 @@ const routes: Routes = [
     canActivate: [AuthGuard],
     data: {
       title: 'Đổi mật khẩu',
-      subtitle: 'Khung module cập nhật mật khẩu'
+      subtitle: 'Cập nhật mật khẩu bảo mật cho tài khoản'
     }
   },
   {
@@ -210,7 +210,7 @@ const routes: Routes = [
     canActivate: [AuthGuard],
     data: {
       title: 'Cài đặt LLM & API',
-      subtitle: 'Khung module cấu hình hệ thống'
+      subtitle: 'Cấu hình AI mặc định và kiểm tra kết nối Gemini/OpenAI'
     }
   },
 

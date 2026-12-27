@@ -1,0 +1,260 @@
+.hitl-title-icon {
+  color: var(--voie-primary);
+  margin-right: 6px;
+}
+
+.hitl-warn-icon {
+  color: #fbbf24;
+  margin-right: 6px;
+}
+
+.hitl-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.hitl-kpi-card {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hitl-kpi-label {
+  font-size: 12.5px;
+  color: var(--voie-text-muted);
+}
+
+.hitl-kpi-value {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--voie-text);
+}
+
+.hitl-kpi-value--sm {
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.hitl-kpi-value--warn {
+  color: #fbbf24;
+}
+
+.hitl-kpi-value--success {
+  color: #34d399;
+}
+
+.hitl-kpi-sub {
+  font-size: 11.5px;
+  color: var(--voie-text-muted);
+}
+
+.hitl-bars-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 18px;
+}
+
+.hitl-bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hitl-bar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.hitl-progress-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--voie-surface-subtle, rgba(148, 163, 184, 0.14));
+  overflow: hidden;
+}
+
+.hitl-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f59e0b, #ef4444);
+  transition: width 0.25s ease;
+}
+
+.hitl-toolbar {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--voie-border-subtle);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.hitl-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hitl-toolbar-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.hitl-export-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--voie-text-muted);
+  cursor: pointer;
+}
+
+.hitl-search-form {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hitl-search-input {
+  min-width: 240px;
+}
+
+.hitl-date-col {
+  white-space: nowrap;
+  font-size: 12.5px;
+}
+
+.hitl-raw-col {
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hitl-field-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.hitl-engine-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.hitl-reviewer {
+  font-size: 11.5px;
+  color: var(--voie-text-muted);
+}
+
+.hitl-actions-col {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.hitl-del-btn {
+  color: var(--danger-600, #dc2626);
+}
+
+.hitl-raw-box {
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--voie-border);
+  background: var(--voie-surface-subtle);
+  margin-bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hitl-raw-box__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.hitl-raw-box__text {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.hitl-diff-grid,
+.hitl-form-2col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.hitl-json-pre {
+  margin: 6px 0 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--voie-border);
+  background: var(--voie-surface-subtle);
+  font-size: 12px;
+  max-height: 260px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.hitl-json-pre--corrected {
+  border-color: var(--voie-soft-success-border, rgba(16, 185, 129, 0.35));
+}
+
+.hitl-create-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.hitl-field-selector {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.hitl-confirm-text {
+  margin: 0 0 12px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.req {
+  color: var(--danger-600, #dc2626);
+}
+
+@media (max-width: 1024px) {
+  .hitl-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .hitl-kpi-grid,
+  .hitl-bars-grid,
+  .hitl-diff-grid,
+  .hitl-form-2col {
+    grid-template-columns: 1fr;
+  }
+
+  .hitl-search-input {
+    min-width: 170px;
+  }
+}
