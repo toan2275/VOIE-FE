@@ -1,15 +1,430 @@
-<app-module-scaffold
-  title="Bảng điểm Thực nghiệm M3"
-  subtitle="Tổng hợp kết quả đánh giá độ chính xác mô hình trích xuất M3 Hybrid NER"
-  iconClass="fa-solid fa-chart-bar"
-  moduleBadge="BENCHMARKS & EVAL"
-  backendStatus="Skeleton Ready"
-  controllerRef="ReferenceDataController (/api/v1/benchmarks)"
-  serviceRef="ReferenceDataService"
-  entityRef="BenchmarkReportResponse"
-  [endpoints]="endpoints"
-  [features]="features"
-  [pingLoading]="pingLoading"
-  [pingResult]="pingResult"
-  (testConnection)="onTestConnection()"
-></app-module-scaffold>
+<div class="voie-page">
+  <section class="voie-page-header">
+    <div class="voie-page-header__left">
+      <div>
+        <h2 class="voie-page-title">
+          <i class="fa-solid fa-chart-bar bm-title-icon" aria-hidden="true"></i>
+          Bảng điểm Thực nghiệm NLP (M1 / M2 / M3)
+        </h2>
+      </div>
+    </div>
+
+    <div class="voie-page-actions">
+      <span class="badge badge-indigo tabular-nums" *ngIf="benchmarks">
+        {{ benchmarks.experiment_suite }} • {{ benchmarks.train_records }} mẫu train
+      </span>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="loadBenchmarks()" [disabled]="loading">
+        <i class="fa-solid fa-rotate" [ngClass]="{ 'fa-spin': loading }" aria-hidden="true"></i>
+        <span>Làm mới</span>
+      </button>
+      <button type="button" class="btn btn-primary btn-sm" (click)="runSuiteEvaluation()" [disabled]="evaluating">
+        <i class="fa-solid fa-play" aria-hidden="true"></i>
+        <span>{{ evaluating ? 'Đang chấm điểm...' : 'Chạy Live Eval M3' }}</span>
+      </button>
+    </div>
+  </section>
+
+  <app-error-banner
+    [message]="pageError.message"
+    [fieldErrors]="pageError.fieldErrors"
+    [showRetry]="true"
+    (retry)="loadBenchmarks()">
+  </app-error-banner>
+
+  <div *ngIf="loading" class="whs-loading">
+    <div class="whs-loading__spinner"></div>
+  </div>
+
+  <!-- Split Selector + KPI Strip -->
+  <section class="voie-card" *ngIf="!loading && benchmarks">
+    <div class="bm-toolbar">
+      <div class="bm-chips">
+        <button
+          *ngFor="let opt of splitOptions"
+          type="button"
+          class="chip-btn"
+          [class.is-active]="selectedSplit === opt.key"
+          (click)="onSplitChange(opt.key)">
+          {{ opt.label }} • {{ opt.countHint }}
+        </button>
+      </div>
+      <div class="bm-meta-badges">
+        <span class="badge badge-secondary tabular-nums">Hội thoại tham chiếu: {{ conversationCount }}</span>
+        <span class="badge badge-secondary tabular-nums">Thời gian train M2/M3: {{ benchmarks.train_duration_ms }} ms</span>
+      </div>
+    </div>
+
+    <div class="bm-kpi-grid" *ngIf="m3ActiveMetrics">
+      <article class="bm-kpi-box">
+        <span class="bm-kpi-label">Span Micro-F1 (M3)</span>
+        <strong class="bm-kpi-value bm-kpi-value--primary tabular-nums">
+          {{ formatPercent(m3ActiveMetrics.span_micro.f1) }}
+        </strong>
+        <span class="bm-kpi-sub">{{ m3DeltaMicroF1 }}</span>
+      </article>
+
+      <article class="bm-kpi-box">
+        <span class="bm-kpi-label">Span Macro-F1 (M3)</span>
+        <strong class="bm-kpi-value tabular-nums">
+          {{ formatPercent(m3ActiveMetrics.span_macro_f1) }}
+        </strong>
+        <span class="bm-kpi-sub">Normalized EM: {{ formatPercent(m3ActiveMetrics.normalized_exact_match) }}</span>
+      </article>
+
+      <article class="bm-kpi-box">
+        <span class="bm-kpi-label">Record Exact Match</span>
+        <strong class="bm-kpi-value tabular-nums">
+          {{ formatPercent(m3ActiveMetrics.record_exact_match) }}
+        </strong>
+        <span class="bm-kpi-sub">Field Status Acc: {{ formatPercent(m3ActiveMetrics.field_status_accuracy) }}</span>
+      </article>
+
+      <article class="bm-kpi-box">
+        <span class="bm-kpi-label">False Fill Rate (Bịa đặt)</span>
+        <strong class="bm-kpi-value bm-kpi-value--success tabular-nums">
+          {{ formatPercent(m3ActiveMetrics.false_fill_rate) }}
+        </strong>
+        <span class="bm-kpi-sub">Ambig/OOC F1: {{ formatPercent(m3ActiveMetrics.ambiguous_ooc_detection.f1) }}</span>
+      </article>
+    </div>
+  </section>
+
+  <!-- Method Comparison Table -->
+  <section class="voie-card" *ngIf="!loading && methodRows.length > 0">
+    <header class="voie-card-header">
+      <h3 class="voie-card-title">
+        <i class="fa-solid fa-scale-balanced bm-head-icon" aria-hidden="true"></i>
+        Đối sánh mô hình trên tập <code>{{ selectedSplit }}</code>
+      </h3>
+    </header>
+    <div class="table-responsive">
+      <table class="voie-table">
+        <thead>
+          <tr>
+            <th>Phương pháp</th>
+            <th>Precision</th>
+            <th>Recall</th>
+            <th>Micro-F1</th>
+            <th>Macro-F1</th>
+            <th>Norm EM</th>
+            <th>Status Acc</th>
+            <th>Record EM</th>
+            <th>Missing F1</th>
+            <th>Ambig/OOC F1</th>
+            <th>False Fill</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let row of methodRows" [class.bm-row-primary]="row.isPrimary">
+            <td>
+              <strong>{{ row.methodLabel }}</strong>
+              <span class="badge badge-success bm-prod-tag" *ngIf="row.isPrimary">Production</span>
+            </td>
+            <td class="tabular-nums">{{ formatPercent(row.metrics.span_micro.precision) }}</td>
+            <td class="tabular-nums">{{ formatPercent(row.metrics.span_micro.recall) }}</td>
+            <td class="tabular-nums"><strong>{{ formatPercent(row.metrics.span_micro.f1) }}</strong></td>
+            <td class="tabular-nums">{{ formatPercent(row.metrics.span_macro_f1) }}</td>
+            <td class="tabular-nums">{{ formatPercent(row.metrics.normalized_exact_match) }}</td>
+            <td class="tabular-nums">{{ formatPercent(row.metrics.field_status_accuracy) }}</td>
+            <td class="tabular-nums"><strong>{{ formatPercent(row.metrics.record_exact_match) }}</strong></td>
+            <td class="tabular-nums">{{ formatPercent(row.metrics.missing_detection.f1) }}</td>
+            <td class="tabular-nums">{{ formatPercent(row.metrics.ambiguous_ooc_detection.f1) }}</td>
+            <td class="tabular-nums">{{ formatPercent(row.metrics.false_fill_rate) }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 2-Column Analytics: Per-Label Span F1 & Per-Slice Metrics -->
+  <section class="bm-grid-2" *ngIf="!loading && benchmarks">
+    <article class="voie-card">
+      <header class="voie-card-header">
+        <h3 class="voie-card-title">
+          <i class="fa-solid fa-tags bm-head-icon" aria-hidden="true"></i>
+          Span F1 theo 9 nhãn thực thể
+        </h3>
+      </header>
+      <div class="voie-card-body bm-bars">
+        <div class="bm-bar-row" *ngFor="let item of labelRows">
+          <div class="bm-bar-head">
+            <span><strong>{{ item.displayName }}</strong></span>
+            <span class="tabular-nums bm-bar-nums">
+              <small>M1 {{ formatPercent(item.m1F1) }}</small>
+              <small>M2 {{ formatPercent(item.m2F1) }}</small>
+              <span class="badge badge-indigo">M3 {{ formatPercent(item.m3F1) }}</span>
+            </span>
+          </div>
+          <div class="bm-progress-track">
+            <div class="bm-progress-fill" [style.width.%]="toWidthPercent(item.m3F1)"></div>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <article class="voie-card">
+      <header class="voie-card-header">
+        <h3 class="voie-card-title">
+          <i class="fa-solid fa-layer-group bm-head-icon" aria-hidden="true"></i>
+          Kết quả theo 8 nhóm tình huống (Slices)
+        </h3>
+      </header>
+      <div class="table-responsive">
+        <table class="voie-table">
+          <thead>
+            <tr>
+              <th>Nhóm</th>
+              <th>Số mẫu</th>
+              <th>M1 F1</th>
+              <th>M2 F1</th>
+              <th>M3 F1</th>
+              <th>M3 Norm EM</th>
+              <th>M3 Record EM</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let s of sliceRows">
+              <td><strong>{{ s.displayName }}</strong></td>
+              <td class="tabular-nums">{{ s.count }}</td>
+              <td class="tabular-nums">{{ formatPercent(s.m1F1) }}</td>
+              <td class="tabular-nums">{{ formatPercent(s.m2F1) }}</td>
+              <td class="tabular-nums"><strong>{{ formatPercent(s.m3F1) }}</strong></td>
+              <td class="tabular-nums">{{ formatPercent(s.m3NormEm) }}</td>
+              <td class="tabular-nums">{{ formatPercent(s.m3RecordEm) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </article>
+  </section>
+
+  <!-- Live Evaluator Section -->
+  <section class="voie-card">
+    <header class="voie-card-header bm-eval-header">
+      <h3 class="voie-card-title">
+        <i class="fa-solid fa-flask bm-head-icon" aria-hidden="true"></i>
+        Đánh giá trực tiếp trên Engine M3 Live (Java Runtime)
+      </h3>
+      <label class="bm-llm-check">
+        <input type="checkbox" [(ngModel)]="useLlmEval" />
+        <span>Bật tiền xử lý LLM trước M3</span>
+      </label>
+    </header>
+
+    <div class="voie-card-body bm-eval-body">
+      <app-error-banner [message]="evalError.message" [fieldErrors]="evalError.fieldErrors"></app-error-banner>
+
+      <div class="bm-eval-controls">
+        <div class="bm-eval-suite-box">
+          <label class="form-label" for="bmPhenomenon">Chạy kiểm định trên tập chuẩn (32 mẫu gán nhãn vàng)</label>
+          <div class="bm-inline-row">
+            <select id="bmPhenomenon" class="form-control form-control-sm" [(ngModel)]="selectedPhenomenon">
+              <option *ngFor="let opt of phenomenonOptions" [value]="opt.value">{{ opt.label }}</option>
+            </select>
+            <button type="button" class="btn btn-primary btn-sm" (click)="runSuiteEvaluation()" [disabled]="evaluating">
+              <i class="fa-solid fa-play" aria-hidden="true"></i>
+              <span>{{ evaluating ? 'Đang chạy...' : 'Chạy bộ kiểm định' }}</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="bm-eval-custom-box">
+          <label class="form-label" for="bmCustomText">Hoặc thử nghiệm trực tiếp 1 câu nhắn bất kỳ</label>
+          <div class="bm-inline-row">
+            <input
+              id="bmCustomText"
+              type="text"
+              class="form-control form-control-sm"
+              [(ngModel)]="customText"
+              placeholder="VD: Cho 2 ao polo den size L giao 15 Le Loi Q1 0912345678" />
+            <button type="button" class="btn btn-secondary btn-sm" (click)="runCustomEvaluation()" [disabled]="evaluating">
+              Thử câu này
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="bm-quick-samples" *ngIf="quickSamples.length > 0">
+        <span class="bm-quick-label">Mẫu nhanh (/api/v1/samples):</span>
+        <div class="bm-chips">
+          <button
+            *ngFor="let smp of quickSamples | slice: 0 : 8"
+            type="button"
+            class="chip-btn"
+            (click)="applyQuickSample(smp)">
+            {{ smp.label }}
+          </button>
+        </div>
+      </div>
+
+      <!-- Live Eval Summary Metrics & Results -->
+      <div class="bm-live-results" *ngIf="liveEval">
+        <div class="bm-live-kpis">
+          <div class="bm-live-pill">
+            <span>Số mẫu chạy:</span>
+            <strong class="tabular-nums">{{ liveEval.total_samples }}</strong>
+          </div>
+          <div class="bm-live-pill">
+            <span>Field Status Acc:</span>
+            <strong class="tabular-nums">{{ formatPercent(liveEval.field_status_accuracy) }}</strong>
+          </div>
+          <div class="bm-live-pill">
+            <span>Normalized EM:</span>
+            <strong class="tabular-nums">{{ formatPercent(liveEval.normalized_exact_match) }}</strong>
+          </div>
+          <div class="bm-live-pill">
+            <span>Record EM:</span>
+            <strong class="tabular-nums">{{ liveEval.record_exact_match_count }} / {{ liveEval.total_samples }} ({{ formatPercent(liveEval.record_exact_match_rate) }})</strong>
+          </div>
+          <div class="bm-live-pill">
+            <span>Tốc độ TB:</span>
+            <strong class="tabular-nums">{{ liveEval.avg_latency_ms }} ms/mẫu</strong>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="voie-table">
+            <thead>
+              <tr>
+                <th>Mã mẫu</th>
+                <th>Nhóm</th>
+                <th>Câu nhắn</th>
+                <th>Trạng thái đơn</th>
+                <th>Khớp trường</th>
+                <th>Record EM</th>
+                <th>Độ trễ</th>
+                <th class="col-actions">Chi tiết</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let r of liveEval.results">
+                <td><code>{{ r.id }}</code></td>
+                <td><span class="badge badge-secondary">{{ r.phenomenon }}</span></td>
+                <td class="bm-text-col" [title]="r.text">{{ r.text }}</td>
+                <td><span class="badge badge-indigo">{{ r.order_status || '—' }}</span></td>
+                <td class="tabular-nums">{{ r.matched_fields }} / {{ r.total_comparable_fields || 9 }}</td>
+                <td>
+                  <span
+                    class="badge"
+                    [ngClass]="r.total_comparable_fields === 0 ? 'badge-secondary' : (r.record_exact_match ? 'badge-success' : 'badge-warning')">
+                    {{ r.total_comparable_fields === 0 ? 'Custom' : (r.record_exact_match ? 'Đạt 9/9' : 'Lệch') }}
+                  </span>
+                </td>
+                <td class="tabular-nums">{{ r.latency_ms }} ms</td>
+                <td class="col-actions">
+                  <button type="button" class="btn btn-secondary btn-sm" (click)="inspectSample(r)">
+                    Đối chiếu 9 trường
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Recorded Error Samples Accordion -->
+  <section class="voie-card" *ngIf="!loading && activeErrorSamples.length > 0">
+    <header class="voie-card-header bm-eval-header">
+      <h3 class="voie-card-title">
+        <i class="fa-solid fa-triangle-exclamation bm-warn-icon" aria-hidden="true"></i>
+        Nhật ký mẫu lỗi M3 trên tập <code>{{ selectedSplit }}</code> ({{ activeErrorSamples.length }} mẫu)
+      </h3>
+      <button type="button" class="btn btn-outline btn-sm" (click)="showErrorSamples = !showErrorSamples">
+        {{ showErrorSamples ? 'Thu gọn' : 'Xem chi tiết lỗi' }}
+      </button>
+    </header>
+
+    <div class="table-responsive" *ngIf="showErrorSamples">
+      <table class="voie-table">
+        <thead>
+          <tr>
+            <th>Mã mẫu</th>
+            <th>Nhóm</th>
+            <th>Câu nhắn</th>
+            <th>Trường lệch (Gold -> Predicted)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let err of activeErrorSamples">
+            <td><code>{{ err.id }}</code></td>
+            <td><span class="badge badge-secondary">{{ err.phenomenon }}</span></td>
+            <td class="bm-text-col" [title]="err.text">{{ err.text }}</td>
+            <td>
+              <div class="bm-mismatch-list">
+                <div *ngFor="let m of err.mismatches" class="bm-mismatch-item">
+                  <span class="badge badge-warning">{{ m.field }}</span>
+                  <span>
+                    Gold: <code>{{ formatValue(m.gold_norm) }}</code> ({{ m.gold_status }})
+                    → Pred: <code>{{ formatValue(m.pred_norm) }}</code> ({{ m.pred_status }})
+                  </span>
+                </div>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<!-- Sample Comparison Detail Modal -->
+<app-modal-dialog
+  [open]="!!inspectedSample"
+  title="Đối chiếu kết quả trích xuất M3"
+  [subtitle]="inspectedSample ? (inspectedSample.id + ' • ' + inspectedSample.phenomenon + ' • ' + inspectedSample.latency_ms + ' ms') : ''"
+  (closed)="closeInspect()">
+  <div class="modal-body" *ngIf="inspectedSample">
+    <div class="bm-highlight-box" *ngIf="inspectedSegments.length > 0">
+      <ng-container *ngFor="let seg of inspectedSegments">
+        <span *ngIf="!seg.isSpan">{{ seg.text }}</span>
+        <span *ngIf="seg.isSpan" class="bm-span-chip" [ngClass]="seg.colorClass" [title]="seg.tooltip || ''">
+          {{ seg.text }}
+          <small class="bm-span-tag">{{ seg.labelVi }}</small>
+        </span>
+      </ng-container>
+    </div>
+
+    <div class="table-responsive">
+      <table class="voie-table">
+        <thead>
+          <tr>
+            <th>Trường</th>
+            <th>Nhãn vàng (Gold)</th>
+            <th>M3 Dự đoán (Pred)</th>
+            <th>Kết quả</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let cmp of inspectedSample.comparisons">
+            <td><strong>{{ cmp.field }}</strong></td>
+            <td>
+              <span class="badge badge-secondary">{{ cmp.gold_status }}</span>
+              <span *ngIf="cmp.gold_normalized !== null && cmp.gold_normalized !== undefined">
+                {{ formatValue(cmp.gold_normalized) }}
+              </span>
+            </td>
+            <td>
+              <span class="badge badge-indigo">{{ cmp.pred_status }}</span>
+              <span *ngIf="cmp.pred_normalized !== null && cmp.pred_normalized !== undefined">
+                {{ formatValue(cmp.pred_normalized) }}
+              </span>
+            </td>
+            <td>
+              <span
+                class="badge"
+                [ngClass]="cmp.gold_status === 'N/A' ? 'badge-secondary' : (cmp.value_matched ? 'badge-success' : 'badge-warning')">
+                {{ cmp.gold_status === 'N/A' ? 'Custom' : (cmp.value_matched ? 'Khớp' : 'Lệch') }}
+              </span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" (click)="closeInspect()">Đóng</button>
+    </div>
+  </div>
+</app-modal-dialog>
