@@ -1265,6 +1265,31 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
     return buildEvidenceSpansHelper(this.m3Extraction, rawMessage);
   }
 
+  getSpanLabel(label?: string | null): string {
+    switch ((label || '').toUpperCase()) {
+      case 'ITEM':
+        return 'Sản phẩm';
+      case 'ATTR_COLOR':
+        return 'Màu sắc';
+      case 'ATTR_SIZE':
+        return 'Kích cỡ';
+      case 'QTY':
+        return 'Số lượng';
+      case 'NAME':
+        return 'Tên khách';
+      case 'PHONE':
+        return 'Số điện thoại';
+      case 'ADDR':
+        return 'Địa chỉ';
+      case 'TIME':
+        return 'Thời gian giao';
+      case 'PRICE_NOTE':
+        return 'Ghi chú giá/ship';
+      default:
+        return label || 'Thông tin';
+    }
+  }
+
   // ─── Presentation Helpers ───────────────────────────────────────────────────
   private buildLlmOptions(): LlmOptionsRequest | undefined {
     if (this.selectedLlmProvider === 'offline') {

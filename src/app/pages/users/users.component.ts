@@ -55,6 +55,19 @@ export class UsersComponent implements OnInit, OnDestroy {
   savingStatus = false;
   statusModalError: UiErrorState = emptyUiError();
 
+  // Create user modal (Admin)
+  createModalOpen = false;
+  creatingUser = false;
+  createModalError: UiErrorState = emptyUiError();
+  newUserForm = {
+    username: '',
+    full_name: '',
+    email: '',
+    phone_number: '',
+    role_code: 'ROLE_USER',
+    password: ''
+  };
+
   private readonly destroy$ = new Subject<void>();
 
   constructor(
@@ -215,6 +228,17 @@ export class UsersComponent implements OnInit, OnDestroy {
     return joined || 'Chưa cập nhật họ tên';
   }
 
+  getRoleLabel(role: string): string {
+    switch ((role || '').toUpperCase()) {
+      case 'ROLE_ADMIN':
+        return 'Quản trị viên';
+      case 'ROLE_USER':
+        return 'Nhân viên';
+      default:
+        return role;
+    }
+  }
+
   getStatusLabel(status: AccountStatus): string {
     switch (status) {
       case 'ACTIVE':
@@ -240,6 +264,144 @@ export class UsersComponent implements OnInit, OnDestroy {
       default:
         return 'badge-draft';
     }
+  }
+
+  openCreateUserModal(): void {
+    this.createModalError = emptyUiError();
+    if (this.availableRoles.length === 0) {
+      this.loadAvailableRoles();
+    }
+    this.newUserForm = {
+      username: '',
+      full_name: '',
+      email: '',
+      phone_number: '',
+      role_code: 'ROLE_USER',
+      password: this.generateSecurePassword()
+    };
+    this.createModalOpen = true;
+  }
+
+  closeCreateUserModal(): void {
+    this.createModalOpen = false;
+    this.createModalError = emptyUiError();
+  }
+
+  regenerateAutoPassword(): void {
+    this.newUserForm.password = this.generateSecurePassword();
+  }
+
+  copyAutoPassword(): void {
+    if (!this.newUserForm.password) {
+      return;
+    }
+    navigator.clipboard?.writeText(this.newUserForm.password).then(() => {
+      this.toastr.success('Đã sao chép mật khẩu tự tạo.');
+    });
+  }
+
+  submitCreateUser(): void {
+    const username = this.newUserForm.username.trim();
+    const fullName = this.newUserForm.full_name.trim();
+    const email = this.newUserForm.email.trim();
+    const phone = this.newUserForm.phone_number.trim();
+    const password = this.newUserForm.password;
+
+    if (username.length < 3) {
+      this.createModalError = { title: 'Thiếu thông tin', message: 'Tên đăng nhập tối thiểu 3 ký tự.', fieldErrors: [] };
+      return;
+    }
+    if (!fullName) {
+      this.createModalError = { title: 'Thiếu thông tin', message: 'Vui lòng nhập họ và tên nhân viên.', fieldErrors: [] };
+      return;
+    }
+    if (!email || !email.includes('@')) {
+      this.createModalError = { title: 'Email chưa hợp lệ', message: 'Vui lòng nhập địa chỉ email hợp lệ.', fieldErrors: [] };
+      return;
+    }
+
+    const selectedRoleCode = this.newUserForm.role_code || 'ROLE_USER';
+
+    this.creatingUser = true;
+    this.createModalError = emptyUiError();
+    this.authService
+      .register({
+        username,
+        password,
+        confirm_password: password,
+        full_name: fullName,
+        email,
+        phone_number: phone || undefined
+      })
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: () => {
+          if (selectedRoleCode === 'ROLE_USER') {
+            this.finishCreateUserSuccess(username, password, selectedRoleCode);
+            return;
+          }
+          this.assignRoleToNewlyCreatedUser(username, password, selectedRoleCode);
+        },
+        error: (err) => {
+          this.creatingUser = false;
+          this.createModalError = toUiError(
+            this.apiError.normalize(err, 'Không thể tạo tài khoản người dùng mới.')
+          );
+        }
+      });
+  }
+
+  private assignRoleToNewlyCreatedUser(username: string, password: string, roleCode: string): void {
+    this.userService
+      .getUsers(0, 50)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (res) => {
+          const created = (res.data?.content || []).find(
+            (u) => u.username.toLowerCase() === username.toLowerCase()
+          );
+          if (!created) {
+            this.finishCreateUserSuccess(username, password, 'ROLE_USER');
+            return;
+          }
+          this.userService
+            .assignRoles(created.id, { role_codes: [roleCode] })
+            .pipe(takeUntil(this.destroy$))
+            .subscribe({
+              next: () => this.finishCreateUserSuccess(username, password, roleCode),
+              error: () => {
+                this.finishCreateUserSuccess(username, password, 'ROLE_USER');
+                this.toastr.warning('Đã tạo tài khoản nhưng chưa gán được vai trò, vui lòng gán lại ở bảng.');
+              }
+            });
+        },
+        error: () => this.finishCreateUserSuccess(username, password, 'ROLE_USER')
+      });
+  }
+
+  private finishCreateUserSuccess(username: string, password: string, roleCode: string): void {
+    this.creatingUser = false;
+    this.createModalOpen = false;
+    this.toastr.success(
+      `Đã tạo tài khoản "${username}" (${this.getRoleLabel(roleCode)}) — Mật khẩu: ${password}`
+    );
+    this.loadUsers();
+  }
+
+  private generateSecurePassword(): string {
+    const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+    const lower = 'abcdefghijkmnpqrstuvwxyz';
+    const digits = '23456789';
+    const pick = (pool: string) => pool[Math.floor(Math.random() * pool.length)];
+    return (
+      'Voie@' +
+      pick(upper) +
+      pick(lower) +
+      pick(digits) +
+      pick(digits) +
+      pick(lower) +
+      pick(digits)
+    );
   }
 
   private loadAvailableRoles(): void {

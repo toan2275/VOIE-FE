@@ -11,6 +11,10 @@
 
     <div class="voie-page-actions">
       <span class="badge badge-indigo tabular-nums">Tổng: {{ totalElements }} tài khoản</span>
+      <button *ngIf="canAdminManage" type="button" class="btn btn-primary btn-sm" (click)="openCreateUserModal()">
+        <i class="fa-solid fa-user-plus" aria-hidden="true"></i>
+        <span>Thêm người dùng</span>
+      </button>
       <button type="button" class="btn btn-secondary btn-sm" (click)="loadUsers()" [disabled]="loading">
         <i class="fa-solid fa-rotate" [ngClass]="{ 'fa-spin': loading }" aria-hidden="true"></i>
         <span>Làm mới</span>
@@ -41,7 +45,7 @@
           <tr>
             <th>Tài khoản</th>
             <th>Họ tên &amp; Liên hệ</th>
-            <th>Vai trò (RBAC)</th>
+            <th>Vai trò</th>
             <th class="col-center">Trạng thái</th>
             <th class="col-actions" *ngIf="canAdminManage">Thao tác</th>
           </tr>
@@ -61,7 +65,7 @@
             </td>
             <td>
               <div class="users-role-badges">
-                <span *ngFor="let r of u.roles" class="badge badge-indigo">{{ r }}</span>
+                <span *ngFor="let r of u.roles" class="badge badge-indigo">{{ getRoleLabel(r) }}</span>
                 <span *ngIf="!u.roles || u.roles.length === 0" class="sub-meta">Chưa gán</span>
               </div>
             </td>
@@ -125,7 +129,7 @@
             [checked]="selectedRoleCodes.has(role.code)"
             (change)="toggleRoleSelection(role.code)" />
           <div>
-            <strong>{{ role.name }}</strong> <code class="mono-code">({{ role.code }})</code>
+            <strong>{{ getRoleLabel(role.code) }}</strong>
             <div class="sub-meta">{{ role.description || (role.permissions.length + ' quyền') }}</div>
           </div>
         </label>
@@ -147,7 +151,7 @@
     <div class="modal-header">
       <div>
         <h3 class="modal-title">Đổi trạng thái — {{ statusTargetUser.username }}</h3>
-        <p class="modal-subtitle">Tài khoản bị khóa sẽ bị chặn ở request kế tiếp ngay lập tức.</p>
+        <p class="modal-subtitle">Tài khoản bị khóa sẽ bị chặn truy cập ngay lập tức.</p>
       </div>
       <button type="button" class="modal-close-btn" (click)="closeStatusModal()" aria-label="Đóng">
         <i class="fa-solid fa-xmark" aria-hidden="true"></i>
@@ -173,6 +177,79 @@
         <button type="button" class="btn btn-secondary" (click)="closeStatusModal()">Hủy</button>
         <button type="button" class="btn btn-primary" (click)="submitStatusChange()" [disabled]="savingStatus">
           {{ savingStatus ? 'Đang lưu...' : 'Xác nhận' }}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Create User Modal (Admin) -->
+<div class="modal-backdrop" *ngIf="createModalOpen" (click)="closeCreateUserModal()">
+  <div class="modal-dialog modal-dialog--sm" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <div>
+        <h3 class="modal-title">Thêm người dùng mới</h3>
+        <p class="modal-subtitle">Hệ thống tự sinh mật khẩu ban đầu để gửi cho nhân viên đăng nhập.</p>
+      </div>
+      <button type="button" class="modal-close-btn" (click)="closeCreateUserModal()" aria-label="Đóng">
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <div *ngIf="createModalError.message" class="voie-alert voie-alert--error">
+        <div class="voie-alert__content">
+          <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+          <span>{{ createModalError.message }}</span>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Tên đăng nhập <span class="req">*</span></label>
+        <input type="text" class="form-control" [(ngModel)]="newUserForm.username" placeholder="VD: nhanvien01" />
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Họ và tên <span class="req">*</span></label>
+        <input type="text" class="form-control" [(ngModel)]="newUserForm.full_name" placeholder="VD: Nguyễn Văn An" />
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Email <span class="req">*</span></label>
+        <input type="email" class="form-control" [(ngModel)]="newUserForm.email" placeholder="VD: an.nguyen@voie.vn" />
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Số điện thoại</label>
+        <input type="text" class="form-control" [(ngModel)]="newUserForm.phone_number" placeholder="VD: 0912345678" />
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Vai trò <span class="req">*</span></label>
+        <select class="form-control" [(ngModel)]="newUserForm.role_code">
+          <option *ngFor="let role of availableRoles" [value]="role.code">
+            {{ getRoleLabel(role.code) }}
+          </option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Mật khẩu tự tạo</label>
+        <div style="display: flex; gap: 8px; align-items: center;">
+          <input type="text" class="form-control mono-code" [value]="newUserForm.password" readonly />
+          <button type="button" class="btn btn-outline btn-sm" (click)="regenerateAutoPassword()" title="Tạo mật khẩu khác">
+            <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" (click)="copyAutoPassword()" title="Sao chép mật khẩu">
+            <i class="fa-regular fa-copy" aria-hidden="true"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" (click)="closeCreateUserModal()" [disabled]="creatingUser">Hủy</button>
+        <button type="button" class="btn btn-primary" (click)="submitCreateUser()" [disabled]="creatingUser">
+          {{ creatingUser ? 'Đang tạo...' : 'Tạo tài khoản' }}
         </button>
       </div>
     </div>

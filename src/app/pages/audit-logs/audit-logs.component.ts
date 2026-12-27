@@ -21,7 +21,7 @@ export class AuditLogsComponent implements OnInit, OnDestroy {
     { value: '', label: 'Tất cả phân hệ' },
     { value: 'ORDER', label: 'Đơn hàng' },
     { value: 'USER', label: 'Người dùng' },
-    { value: 'RBAC', label: 'Phân quyền RBAC' },
+    { value: 'RBAC', label: 'Phân quyền' },
     { value: 'CATALOG', label: 'Catalog & Kho' },
     { value: 'CHANNEL', label: 'Kênh Facebook' }
   ];
@@ -101,14 +101,95 @@ export class AuditLogsComponent implements OnInit, OnDestroy {
     this.selectedLog = null;
   }
 
-  formatJsonPretty(raw?: string | null): string {
-    if (!raw) {
-      return '—';
+  getModuleLabel(moduleName?: string | null): string {
+    switch ((moduleName || '').toUpperCase()) {
+      case 'ORDER':
+        return 'Đơn hàng';
+      case 'USER':
+        return 'Người dùng';
+      case 'RBAC':
+        return 'Phân quyền';
+      case 'CATALOG':
+        return 'Catalog & Kho';
+      case 'CHANNEL':
+        return 'Kênh Facebook';
+      default:
+        return moduleName || 'Hệ thống';
     }
+  }
+
+  getActionLabel(actionName?: string | null): string {
+    switch ((actionName || '').toUpperCase()) {
+      case 'CONFIRM_ORDER':
+        return 'Xác nhận chốt đơn';
+      case 'CANCEL_ORDER':
+        return 'Hủy đơn hàng';
+      case 'REJECT_ORDER':
+        return 'Từ chối đơn nháp';
+      case 'UPDATE_ORDER':
+        return 'Chỉnh sửa đơn nháp';
+      case 'SYNC_FACEBOOK':
+        return 'Đồng bộ Facebook';
+      case 'TOGGLE_WEBHOOK':
+        return 'Bật/tắt đồng bộ tự động';
+      case 'UPSERT_VARIANT':
+        return 'Cập nhật phân loại, tồn kho';
+      case 'UPSERT_PRODUCT':
+        return 'Cập nhật sản phẩm';
+      case 'UPDATE_ROLE_PERMISSIONS':
+        return 'Cập nhật phân quyền';
+      case 'CREATE_ROLE':
+        return 'Tạo vai trò mới';
+      case 'UPDATE_USER_STATUS':
+        return 'Đổi trạng thái tài khoản';
+      case 'ASSIGN_ROLES':
+        return 'Cập nhật vai trò người dùng';
+      default:
+        return actionName || 'Thao tác hệ thống';
+    }
+  }
+
+  parseChangeEntries(raw?: string | null): Array<{ label: string; value: string }> {
+    if (!raw) {
+      return [{ label: 'Ghi chú', value: 'Không có dữ liệu thay đổi' }];
+    }
+    const keyMap: Record<string, string> = {
+      status: 'Trạng thái',
+      token: 'Mã truy cập',
+      access_token: 'Mã truy cập',
+      password: 'Mật khẩu',
+      roles: 'Vai trò',
+      permissions: 'Quyền hạn',
+      cancel_reason: 'Lý do hủy',
+      stock_quantity: 'Tồn kho',
+      price_vnd: 'Giá bán',
+      total_amount_vnd: 'Tổng tiền'
+    };
+    const valMap: Record<string, string> = {
+      PENDING_REVIEW: 'Chờ duyệt',
+      CONFIRMED: 'Đã chốt đơn',
+      REJECTED: 'Đã từ chối',
+      CANCELLED: 'Đã hủy',
+      ACTIVE: 'Đang hoạt động',
+      INACTIVE: 'Tạm ngưng',
+      SUSPENDED: 'Bị khóa',
+      '***MASKED***': 'Đã ẩn bảo mật'
+    };
     try {
-      return JSON.stringify(JSON.parse(raw), null, 2);
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const entries = Object.entries(parsed).map(([k, v]) => {
+          const rawVal = Array.isArray(v) ? v.join(', ') : String(v ?? '—');
+          return {
+            label: keyMap[k] || k,
+            value: valMap[rawVal] || rawVal
+          };
+        });
+        return entries.length ? entries : [{ label: 'Ghi chú', value: 'Không có thay đổi' }];
+      }
+      return [{ label: 'Nội dung', value: String(parsed) }];
     } catch {
-      return raw;
+      return [{ label: 'Nội dung', value: raw }];
     }
   }
 

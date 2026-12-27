@@ -308,7 +308,7 @@
                         *ngFor="let span of turnEx.spans"
                         class="span-chip"
                         [ngClass]="'span-chip--' + span.status.toLowerCase()">
-                        <strong>{{ span.label }}:</strong> "{{ span.text }}"
+                        <strong>{{ getSpanLabel(span.label) }}:</strong> "{{ span.text }}"
                       </span>
                     </div>
                   </ng-container>

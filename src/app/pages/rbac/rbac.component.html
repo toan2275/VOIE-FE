@@ -4,7 +4,7 @@
       <div>
         <h2 class="voie-page-title">
           <i class="fa-solid fa-user-shield rbac-title-icon" aria-hidden="true"></i>
-          Phân quyền RBAC
+          Phân quyền hệ thống
         </h2>
       </div>
     </div>
@@ -34,8 +34,7 @@
     <article class="voie-card rbac-role-card" *ngFor="let role of roles">
       <div class="rbac-role-head">
         <div>
-          <strong>{{ role.name }}</strong>
-          <div><code class="mono-code">{{ role.code }}</code></div>
+          <strong>{{ getRoleDisplayName(role) }}</strong>
         </div>
         <button type="button" class="btn btn-outline-warning btn-xs" (click)="openEditRoleModal(role)">
           <i class="fa-solid fa-pen" aria-hidden="true"></i>
@@ -66,7 +65,7 @@
           <tr>
             <th>Quyền chức năng</th>
             <th>Phân hệ</th>
-            <th class="col-center" *ngFor="let role of roles">{{ role.name }}</th>
+            <th class="col-center" *ngFor="let role of roles">{{ getRoleDisplayName(role) }}</th>
           </tr>
         </thead>
         <tbody>
@@ -98,7 +97,7 @@
   <div class="modal-dialog rbac-modal-dialog" (click)="$event.stopPropagation()">
     <div class="modal-header">
       <div>
-        <h3 class="modal-title">{{ isEditMode ? 'Chỉnh sửa quyền vai trò' : 'Tạo vai trò RBAC mới' }}</h3>
+        <h3 class="modal-title">{{ isEditMode ? 'Chỉnh sửa quyền vai trò' : 'Tạo vai trò mới' }}</h3>
       </div>
       <button type="button" class="modal-close-btn" (click)="closeModal()" aria-label="Đóng">
         <i class="fa-solid fa-xmark" aria-hidden="true"></i>

@@ -161,7 +161,7 @@ const routes: Routes = [
     component: RbacComponent,
     canActivate: [AuthGuard],
     data: {
-      title: 'Phân quyền RBAC',
+      title: 'Phân quyền hệ thống',
       subtitle: 'Khung module vai trò & ma trận phân quyền',
       permissions: ['PERM_ADMIN_MANAGE']
     }
@@ -209,7 +209,7 @@ const routes: Routes = [
     component: SettingsComponent,
     canActivate: [AuthGuard],
     data: {
-      title: 'Cài đặt LLM & API',
+      title: 'Cài đặt AI & Hệ thống',
       subtitle: 'Cấu hình AI mặc định và kiểm tra kết nối Gemini/OpenAI'
     }
   },

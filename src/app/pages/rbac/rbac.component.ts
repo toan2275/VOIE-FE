@@ -86,6 +86,17 @@ export class RbacComponent implements OnInit, OnDestroy {
     return (role.permissions || []).includes(permCode);
   }
 
+  getRoleDisplayName(role: RoleItemResponse): string {
+    switch ((role.code || '').toUpperCase()) {
+      case 'ROLE_ADMIN':
+        return 'Quản trị viên';
+      case 'ROLE_USER':
+        return 'Nhân viên';
+      default:
+        return role.name || role.code;
+    }
+  }
+
   openCreateRoleModal(): void {
     this.isEditMode = false;
     this.formCode = '';

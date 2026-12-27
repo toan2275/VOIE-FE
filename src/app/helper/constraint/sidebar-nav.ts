@@ -91,7 +91,7 @@ export const SIDEBAR_NAV_SECTIONS: SidebarNavSection[] = [
         requiredPermissions: ['PERM_USER_READ']
       },
       {
-        label: 'Phân quyền RBAC',
+        label: 'Phân quyền hệ thống',
         route: '/rbac',
         iconClass: 'fa-solid fa-user-shield',
         requiredPermissions: ['PERM_ADMIN_MANAGE']
@@ -115,7 +115,7 @@ export const SIDEBAR_NAV_SECTIONS: SidebarNavSection[] = [
     items: [
       { label: 'Hồ sơ & Quyền', route: '/account/profile', iconClass: 'fa-regular fa-id-card' },
       { label: 'Đổi mật khẩu', route: '/account/change-password', iconClass: 'fa-solid fa-key' },
-      { label: 'Cài đặt LLM & API', route: '/account/settings', iconClass: 'fa-solid fa-sliders' }
+      { label: 'Cài đặt AI & Hệ thống', route: '/account/settings', iconClass: 'fa-solid fa-sliders' }
     ]
   }
 ];
