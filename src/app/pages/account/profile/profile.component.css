@@ -1,0 +1,130 @@
+.profile-title-icon {
+  color: var(--voie-primary);
+  margin-right: 6px;
+}
+
+.role-badges-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.profile-grid {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.profile-form,
+.rbac-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.form-row-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 6px;
+}
+
+.req {
+  color: var(--danger-600, #dc2626);
+}
+
+.perm-checker-box {
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--voie-border-subtle);
+  background: var(--voie-surface-muted, rgba(99, 102, 241, 0.04));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.perm-checker-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 10px;
+  align-items: end;
+}
+
+.checker-btn {
+  height: 36px;
+}
+
+.check-result-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 12.5px;
+}
+
+.check-result-pill.is-allowed {
+  background: var(--voie-soft-success-bg);
+  color: var(--voie-soft-success-text);
+  border: 1px solid var(--voie-soft-success-border);
+}
+
+.check-result-pill.is-denied {
+  background: rgba(220, 38, 38, 0.1);
+  color: var(--danger-600, #dc2626);
+  border: 1px solid rgba(220, 38, 38, 0.25);
+}
+
+.perm-groups-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 340px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.perm-group-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--voie-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 6px;
+}
+
+.perm-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.perm-chip {
+  font-size: 11.5px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--voie-border-subtle);
+  background: var(--voie-surface-card);
+  color: var(--voie-text-secondary);
+}
+
+.empty-perms {
+  font-size: 13px;
+  color: var(--voie-text-muted);
+  font-style: italic;
+}
+
+@media (max-width: 960px) {
+  .profile-grid,
+  .form-row-2,
+  .perm-checker-row {
+    grid-template-columns: 1fr;
+  }
+}
