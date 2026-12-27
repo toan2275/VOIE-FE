@@ -102,7 +102,7 @@ const routes: Routes = [
     canActivate: [AuthGuard],
     data: {
       title: 'Dữ liệu HITL AI',
-      subtitle: 'Khung module thu thập phản hồi sửa sai & dataset',
+      subtitle: 'Thu thập phản hồi chỉnh sửa của nhân viên & xuất dataset tái huấn luyện',
       permissions: ['PERM_ORDER_REVIEW']
     }
   },

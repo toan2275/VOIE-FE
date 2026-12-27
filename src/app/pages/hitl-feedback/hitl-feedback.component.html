@@ -1,15 +1,364 @@
-<app-module-scaffold
-  title="Dữ liệu Cải tiến AI (HITL Feedback)"
-  subtitle="Thu thập mẫu chỉnh sửa thủ công của nhân viên và xuất tập dữ liệu tái huấn luyện mô hình NER"
-  iconClass="fa-solid fa-database"
-  moduleBadge="HITL DATASET"
-  backendStatus="Skeleton Ready"
-  controllerRef="HitlFeedbackController (/api/v1/hitl-feedback)"
-  serviceRef="HitlFeedbackService"
-  entityRef="HitlFeedback (hitl_feedbacks)"
-  [endpoints]="endpoints"
-  [features]="features"
-  [pingLoading]="pingLoading"
-  [pingResult]="pingResult"
-  (testConnection)="onTestConnection()"
-></app-module-scaffold>
+<div class="voie-page">
+  <section class="voie-page-header">
+    <div class="voie-page-header__left">
+      <div>
+        <h2 class="voie-page-title">
+          <i class="fa-solid fa-database hitl-title-icon" aria-hidden="true"></i>
+          Dữ liệu Cải tiến AI (HITL Feedback)
+        </h2>
+      </div>
+    </div>
+
+    <div class="voie-page-actions">
+      <button type="button" class="btn btn-secondary btn-sm" (click)="loadData()" [disabled]="loading">
+        <i class="fa-solid fa-rotate" [ngClass]="{ 'fa-spin': loading }" aria-hidden="true"></i>
+        <span>Làm mới</span>
+      </button>
+      <button type="button" class="btn btn-outline btn-sm" (click)="openCreateModal()">
+        <i class="fa-solid fa-plus" aria-hidden="true"></i>
+        <span>Ghi nhận mẫu mới</span>
+      </button>
+      <button
+        type="button"
+        class="btn btn-primary btn-sm"
+        (click)="exportDataset()"
+        [disabled]="exporting || loading">
+        <i class="fa-solid fa-file-export" aria-hidden="true"></i>
+        <span>{{ exporting ? 'Đang xuất...' : 'Xuất dataset (.jsonl)' }}</span>
+      </button>
+    </div>
+  </section>
+
+  <app-error-banner
+    [message]="pageError.message"
+    [fieldErrors]="pageError.fieldErrors"
+    [showRetry]="true"
+    (retry)="loadData()">
+  </app-error-banner>
+
+  <!-- KPI Strip -->
+  <section class="hitl-kpi-grid" *ngIf="summary">
+    <article class="voie-card hitl-kpi-card">
+      <span class="hitl-kpi-label">Tổng mẫu HITL đã thu thập</span>
+      <strong class="hitl-kpi-value tabular-nums">{{ summary.total_count }}</strong>
+      <span class="hitl-kpi-sub">Tự động từ Chốt đơn + ghi nhận thủ công</span>
+    </article>
+
+    <article class="voie-card hitl-kpi-card">
+      <span class="hitl-kpi-label">Chờ xuất tái huấn luyện</span>
+      <strong class="hitl-kpi-value hitl-kpi-value--warn tabular-nums">{{ summary.pending_export_count }}</strong>
+      <span class="hitl-kpi-sub">Các mẫu mới chưa đưa vào dataset</span>
+    </article>
+
+    <article class="voie-card hitl-kpi-card">
+      <span class="hitl-kpi-label">Đã xuất vào dataset</span>
+      <strong class="hitl-kpi-value hitl-kpi-value--success tabular-nums">{{ summary.exported_count }}</strong>
+      <span class="hitl-kpi-sub">Sẵn sàng fine-tune / cập nhật từ điển M3</span>
+    </article>
+
+    <article class="voie-card hitl-kpi-card">
+      <span class="hitl-kpi-label">Engine trích xuất chính</span>
+      <strong class="hitl-kpi-value hitl-kpi-value--sm">{{ topEngineSummary }}</strong>
+      <span class="hitl-kpi-sub">Phân bổ mô hình bị chỉnh sửa</span>
+    </article>
+  </section>
+
+  <!-- Field Error Breakdown -->
+  <section class="voie-card" *ngIf="breakdownRows.length > 0">
+    <header class="voie-card-header">
+      <h3 class="voie-card-title">
+        <i class="fa-solid fa-bug hitl-warn-icon" aria-hidden="true"></i>
+        Tần suất trường AI bị nhân viên chỉnh sửa
+      </h3>
+    </header>
+    <div class="voie-card-body hitl-bars-grid">
+      <div class="hitl-bar-row" *ngFor="let row of breakdownRows">
+        <div class="hitl-bar-head">
+          <strong>{{ row.label }}</strong>
+          <span class="badge badge-warning tabular-nums">{{ row.count }} lần</span>
+        </div>
+        <div class="hitl-progress-track">
+          <div class="hitl-progress-fill" [style.width.%]="row.percent"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Dataset Table Card -->
+  <section class="voie-card">
+    <div class="hitl-toolbar">
+      <div class="hitl-chips">
+        <button
+          *ngFor="let opt of statusOptions"
+          type="button"
+          class="chip-btn"
+          [class.is-active]="statusFilter === opt.value"
+          (click)="onStatusFilterChange(opt.value)">
+          {{ opt.label }}
+        </button>
+      </div>
+
+      <div class="hitl-toolbar-right">
+        <label class="hitl-export-check">
+          <input type="checkbox" [(ngModel)]="includeAlreadyExported" />
+          <span>Xuất cả mẫu đã xuất</span>
+        </label>
+
+        <form class="hitl-search-form" (ngSubmit)="onSearchSubmit()">
+          <input
+            type="text"
+            class="form-control form-control-sm hitl-search-input"
+            [(ngModel)]="keyword"
+            name="keyword"
+            placeholder="Tìm theo câu gốc, mã đơn, trường sửa..." />
+          <button type="submit" class="btn btn-secondary btn-sm">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+          </button>
+          <button
+            *ngIf="keyword"
+            type="button"
+            class="btn btn-outline btn-sm"
+            (click)="clearSearch()"
+            title="Xóa từ khóa">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <div *ngIf="loading" class="whs-loading">
+      <div class="whs-loading__spinner"></div>
+    </div>
+
+    <div *ngIf="!loading && feedbacks.length === 0" class="voie-empty-state">
+      <i class="fa-solid fa-inbox empty-icon" aria-hidden="true"></i>
+      <p>Chưa có mẫu HITL feedback nào khớp với bộ lọc hiện tại.</p>
+    </div>
+
+    <div class="table-responsive" *ngIf="!loading && feedbacks.length > 0">
+      <table class="voie-table">
+        <thead>
+          <tr>
+            <th>Thời gian</th>
+            <th>Đơn nháp</th>
+            <th>Nội dung tin nhắn gốc</th>
+            <th>Trường chỉnh sửa</th>
+            <th>Engine / Người duyệt</th>
+            <th>Trạng thái</th>
+            <th class="col-actions">Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let item of feedbacks">
+            <td class="tabular-nums hitl-date-col">
+              {{ item.created_at | date: 'HH:mm dd/MM/yyyy' }}
+            </td>
+            <td>
+              <span class="badge badge-indigo" *ngIf="item.draft_order_code">{{ item.draft_order_code }}</span>
+              <span class="badge badge-secondary" *ngIf="!item.draft_order_code">Thủ công</span>
+            </td>
+            <td class="hitl-raw-col" [title]="item.raw_text">
+              {{ item.raw_text }}
+            </td>
+            <td>
+              <div class="hitl-field-tags" *ngIf="item.corrected_fields; else noFieldTag">
+                <span class="badge badge-warning" *ngFor="let f of tokenizeFields(item.corrected_fields)">
+                  {{ f.token }}
+                </span>
+              </div>
+              <ng-template #noFieldTag><span class="text-muted">—</span></ng-template>
+            </td>
+            <td>
+              <div class="hitl-engine-cell">
+                <code>{{ item.engine_used || 'M3' }}</code>
+                <span class="hitl-reviewer">{{ item.reviewed_by || 'system' }}</span>
+              </div>
+            </td>
+            <td>
+              <span class="badge" [ngClass]="item.exported_to_dataset ? 'badge-success' : 'badge-warning'">
+                {{ item.exported_to_dataset ? 'Đã xuất' : 'Chờ xuất' }}
+              </span>
+            </td>
+            <td class="col-actions hitl-actions-col">
+              <button type="button" class="btn btn-secondary btn-sm" (click)="openDetail(item)">
+                So sánh JSON
+              </button>
+              <button
+                type="button"
+                class="btn btn-outline btn-sm hitl-del-btn"
+                (click)="openDeleteConfirm(item)"
+                title="Xóa mẫu">
+                <i class="fa-solid fa-trash" aria-hidden="true"></i>
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <app-pagination
+      *ngIf="!loading && totalElements > 0"
+      [page]="page"
+      [pageSize]="size"
+      [totalElements]="totalElements"
+      [pageSizeOptions]="pageSizeOptions"
+      itemLabel="mẫu"
+      (pageChange)="onPageChange($event)"
+      (pageSizeChange)="onPageSizeChange($event)">
+    </app-pagination>
+  </section>
+</div>
+
+<!-- Detail JSON Diff Modal -->
+<app-modal-dialog
+  [open]="!!selectedFeedback"
+  title="Chi tiết đối chiếu mẫu HITL"
+  [subtitle]="selectedFeedback ? ((selectedFeedback.draft_order_code || 'Mẫu thủ công') + ' • ' + (selectedFeedback.reviewed_by || 'system')) : ''"
+  (closed)="closeDetail()">
+  <div class="modal-body" *ngIf="selectedFeedback">
+    <div class="hitl-raw-box">
+      <div class="hitl-raw-box__head">
+        <strong>Câu nhắn khách hàng (raw_text)</strong>
+        <span class="badge badge-indigo">{{ selectedFeedback.engine_used || 'M3_hybrid_ner_norm' }}</span>
+      </div>
+      <p class="hitl-raw-box__text">{{ selectedFeedback.raw_text }}</p>
+      <div class="hitl-field-tags" *ngIf="selectedFeedback.corrected_fields">
+        <span class="badge badge-warning" *ngFor="let f of tokenizeFields(selectedFeedback.corrected_fields)">
+          {{ f.label }}
+        </span>
+      </div>
+    </div>
+
+    <div class="hitl-diff-grid">
+      <div>
+        <span class="form-label">AI trích xuất (predicted_json)</span>
+        <pre class="hitl-json-pre">{{ formatJsonPretty(selectedFeedback.predicted_json) }}</pre>
+      </div>
+      <div>
+        <span class="form-label">Nhân viên chỉnh sửa (corrected_json)</span>
+        <pre class="hitl-json-pre hitl-json-pre--corrected">{{ formatJsonPretty(selectedFeedback.corrected_json) }}</pre>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button
+        type="button"
+        class="btn btn-primary"
+        (click)="exportDataset(selectedFeedback.id)"
+        [disabled]="exporting">
+        <i class="fa-solid fa-file-export" aria-hidden="true"></i>
+        Xuất riêng mẫu này (.jsonl)
+      </button>
+      <button type="button" class="btn btn-secondary" (click)="closeDetail()">Đóng</button>
+    </div>
+  </div>
+</app-modal-dialog>
+
+<!-- Record New HITL Sample Modal -->
+<app-modal-dialog
+  [open]="createModalOpen"
+  title="Ghi nhận mẫu HITL feedback mới"
+  subtitle="Lưu cặp dữ liệu dự đoán sai và nhãn chuẩn để tái huấn luyện mô hình NER"
+  (closed)="closeCreateModal()">
+  <form [formGroup]="createForm" (ngSubmit)="saveNewFeedback()" class="modal-body hitl-create-form">
+    <app-error-banner [message]="saveError.message" [fieldErrors]="saveError.fieldErrors"></app-error-banner>
+
+    <div class="form-group">
+      <label class="form-label" for="hitlRawText">Câu nhắn khách hàng (raw_text) <span class="req">*</span></label>
+      <textarea
+        id="hitlRawText"
+        rows="3"
+        class="form-control"
+        formControlName="raw_text"
+        placeholder="VD: lay 2 ao polo trang size L giao 120 Cau Giay"></textarea>
+    </div>
+
+    <div class="hitl-form-2col">
+      <div class="form-group">
+        <label class="form-label" for="hitlEngine">Engine trích xuất</label>
+        <select id="hitlEngine" class="form-control" formControlName="engine_used">
+          <option *ngFor="let eng of engineOptions" [value]="eng">{{ eng }}</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="hitlDraftOrderId">ID Đơn nháp liên kết (tùy chọn)</label>
+        <input
+          id="hitlDraftOrderId"
+          type="text"
+          class="form-control"
+          formControlName="draft_order_id"
+          placeholder="UUID đơn nháp (nếu có)" />
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Chọn nhanh trường AI sai (corrected_fields)</label>
+      <div class="hitl-field-selector">
+        <button
+          *ngFor="let choice of entityFieldChoices"
+          type="button"
+          class="chip-btn"
+          [class.is-active]="selectedCreateTokens.has(choice.token)"
+          (click)="toggleFieldToken(choice.token)">
+          {{ choice.label }}
+        </button>
+      </div>
+      <input
+        type="text"
+        class="form-control"
+        formControlName="corrected_fields"
+        placeholder="Hoặc nhập danh sách cách nhau bởi dấu phẩy: ITEM,ATTR_COLOR,QTY" />
+    </div>
+
+    <div class="hitl-form-2col">
+      <div class="form-group">
+        <label class="form-label" for="hitlPredictedJson">Predicted JSON (tùy chọn)</label>
+        <textarea
+          id="hitlPredictedJson"
+          rows="4"
+          class="form-control"
+          formControlName="predicted_json"
+          placeholder='{"color":"Trang","size":"M"}'></textarea>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="hitlCorrectedJson">Corrected JSON (tùy chọn)</label>
+        <textarea
+          id="hitlCorrectedJson"
+          rows="4"
+          class="form-control"
+          formControlName="corrected_json"
+          placeholder='{"color":"Trang","size":"L","qty":2}'></textarea>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" (click)="closeCreateModal()">Hủy</button>
+      <button type="submit" class="btn btn-primary" [disabled]="saving">
+        <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
+        <span>{{ saving ? 'Đang lưu...' : 'Lưu vào dataset' }}</span>
+      </button>
+    </div>
+  </form>
+</app-modal-dialog>
+
+<!-- Delete Confirm Modal -->
+<app-modal-dialog
+  [open]="!!pendingDelete"
+  size="sm"
+  title="Xác nhận xóa mẫu HITL"
+  (closed)="closeDeleteConfirm()">
+  <div class="modal-body" *ngIf="pendingDelete">
+    <p class="hitl-confirm-text">
+      Bạn có chắc chắn muốn xóa mẫu HITL của tin nhắn
+      <strong>"{{ pendingDelete.raw_text | slice: 0 : 80 }}"</strong>?
+    </p>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" (click)="closeDeleteConfirm()">Hủy</button>
+      <button type="button" class="btn btn-danger" (click)="confirmDelete()" [disabled]="deleting">
+        {{ deleting ? 'Đang xóa...' : 'Xóa mẫu' }}
+      </button>
+    </div>
+  </div>
+</app-modal-dialog>
