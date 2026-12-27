@@ -6,3 +6,9 @@ export interface CreateHitlFeedbackRequest {
   corrected_json?: string;
   corrected_fields?: string;
 }
+
+export interface ExportHitlDatasetRequest {
+  ids?: string[];
+  include_already_exported?: boolean;
+  mark_exported?: boolean;
+}
