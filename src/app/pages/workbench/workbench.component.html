@@ -308,7 +308,7 @@
                         *ngFor="let span of turnEx.spans"
                         class="span-chip"
                         [ngClass]="'span-chip--' + span.status.toLowerCase()">
-                        <strong>{{ span.label }}:</strong> "{{ span.text }}"
+                        <strong>{{ getSpanLabel(span.label) }}:</strong> "{{ span.text }}"
                       </span>
                     </div>
                   </ng-container>
@@ -469,10 +469,63 @@
             </div>
           </div>
 
+          <div *ngIf="m3Extraction?.return_intent_detected" class="voie-alert voie-alert--error compact-alert">
+            <div class="voie-alert__content">
+              <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+              <span>Khách yêu cầu trả hàng / hoàn đơn{{ referencedOrder?.order_code ? ' cho đơn #' + referencedOrder?.order_code : '' }}.</span>
+            </div>
+          </div>
+
+          <div *ngIf="m3Extraction?.exchange_intent_detected" class="voie-alert voie-alert--info compact-alert">
+            <div class="voie-alert__content">
+              <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
+              <span>Khách muốn đổi sang mẫu khác{{ referencedOrder?.order_code ? ' từ đơn #' + referencedOrder?.order_code : '' }}.</span>
+            </div>
+          </div>
+
           <div *ngIf="m3Extraction?.cancel_intent_detected" class="voie-alert voie-alert--error compact-alert">
             <div class="voie-alert__content">
               <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
               <span>Khách có dấu hiệu muốn hủy hoặc hoãn đơn.</span>
+            </div>
+          </div>
+
+          <!-- Referenced Order & 1-Click AI Return/Cancel Actions -->
+          <div
+            *ngIf="referencedOrder && (m3Extraction?.return_intent_detected || m3Extraction?.cancel_intent_detected || m3Extraction?.exchange_intent_detected || referencedOrder.status === 'RETURN_REQUESTED')"
+            class="voie-alert voie-alert--warning compact-alert">
+            <div class="voie-alert__content">
+              <i class="fa-solid fa-file-invoice" aria-hidden="true"></i>
+              <div>
+                <strong>Đơn liên quan: #{{ referencedOrder.order_code }}</strong>
+                <div *ngIf="referencedOrder.items_summary">{{ referencedOrder.items_summary }}</div>
+              </div>
+            </div>
+            <div class="reply-suggest-actions" *ngIf="referencedOrder.order_id">
+              <button
+                *ngIf="referencedOrder.status === 'CONFIRMED'"
+                type="button"
+                class="btn btn-outline btn-xs"
+                [disabled]="processingReferencedOrder"
+                (click)="handleReferencedOrderStatusAction('RETURN_REQUESTED')">
+                Yêu cầu trả
+              </button>
+              <button
+                *ngIf="referencedOrder.status === 'CONFIRMED' || referencedOrder.status === 'RETURN_REQUESTED'"
+                type="button"
+                class="btn btn-outline-danger btn-xs"
+                [disabled]="processingReferencedOrder"
+                (click)="handleReferencedOrderStatusAction('RETURNED')">
+                Đã trả &amp; Hoàn tồn
+              </button>
+              <button
+                *ngIf="referencedOrder.status === 'PENDING_REVIEW' && (m3Extraction?.cancel_intent_detected || m3Extraction?.return_intent_detected)"
+                type="button"
+                class="btn btn-outline-danger btn-xs"
+                [disabled]="processingReferencedOrder"
+                (click)="handleReferencedOrderStatusAction('CANCELLED')">
+                Hủy đơn nháp
+              </button>
             </div>
           </div>
 
@@ -651,8 +704,14 @@
             class="btn btn-primary btn-full"
             (click)="submitDraftOrder()"
             [disabled]="savingOrder || !activeConversation || isConversationClosed || draftLines.length === 0">
-            <i class="fa-solid" [ngClass]="savingOrder ? 'fa-spinner fa-spin' : 'fa-file-invoice'" aria-hidden="true"></i>
-            <span>{{ savingOrder ? 'Đang lưu đơn...' : 'Tạo đơn hàng nháp' }}</span>
+            <i class="fa-solid" [ngClass]="savingOrder ? 'fa-spinner fa-spin' : (isExchangeMode ? 'fa-arrows-rotate' : 'fa-file-invoice')" aria-hidden="true"></i>
+            <span>
+              {{ savingOrder
+                ? 'Đang lưu đơn...'
+                : (isExchangeMode
+                    ? ('Đổi mẫu từ #' + referencedOrder?.order_code)
+                    : 'Tạo đơn hàng nháp') }}
+            </span>
           </button>
         </footer>
       </ng-container>

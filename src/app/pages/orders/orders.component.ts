@@ -453,6 +453,9 @@ export class OrdersComponent implements OnInit, OnDestroy {
     switch (status) {
       case 'CONFIRMED':
         return 'badge-success';
+      case 'RETURN_REQUESTED':
+        return 'badge-warning';
+      case 'RETURNED':
       case 'REJECTED':
         return 'badge-danger';
       case 'CANCELLED':
@@ -466,6 +469,10 @@ export class OrdersComponent implements OnInit, OnDestroy {
     switch (status) {
       case 'CONFIRMED':
         return 'Đã chốt đơn';
+      case 'RETURN_REQUESTED':
+        return 'Yêu cầu trả/đổi';
+      case 'RETURNED':
+        return 'Đã trả hàng';
       case 'REJECTED':
         return 'Từ chối';
       case 'CANCELLED':

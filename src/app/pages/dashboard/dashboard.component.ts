@@ -409,6 +409,10 @@ export class DashboardComponent implements OnInit, OnDestroy {
         return 'Đã chốt đơn';
       case 'PENDING_REVIEW':
         return 'Chờ duyệt';
+      case 'RETURN_REQUESTED':
+        return 'Yêu cầu trả/đổi';
+      case 'RETURNED':
+        return 'Đã trả hàng';
       case 'REJECTED':
         return 'Từ chối';
       case 'CANCELLED':
@@ -423,7 +427,9 @@ export class DashboardComponent implements OnInit, OnDestroy {
       case 'CONFIRMED':
         return 'pill-green';
       case 'PENDING_REVIEW':
+      case 'RETURN_REQUESTED':
         return 'pill-amber';
+      case 'RETURNED':
       case 'REJECTED':
         return 'pill-rose';
       case 'CANCELLED':
@@ -439,6 +445,12 @@ export class DashboardComponent implements OnInit, OnDestroy {
         return 'Muốn đặt hàng';
       case 'PRODUCT_INQUIRY':
         return 'Hỏi sản phẩm';
+      case 'CANCEL_INTENT':
+        return 'Muốn hủy đơn';
+      case 'RETURN_INTENT':
+        return 'Yêu cầu trả hàng';
+      case 'EXCHANGE_INTENT':
+        return 'Đổi sang mẫu khác';
       case 'OUT_OF_CATALOG':
         return 'Ngoài danh mục';
       default:

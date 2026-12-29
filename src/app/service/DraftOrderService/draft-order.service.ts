@@ -50,6 +50,13 @@ export class DraftOrderService {
     );
   }
 
+  exchangeOrder(id: string, request: CreateDraftOrderRequest): Observable<ApiResponse<DraftOrderResponse>> {
+    return this.http.post<ApiResponse<DraftOrderResponse>>(
+      `${this.apiUrl}/${encodeURIComponent(id)}/exchange`,
+      request
+    );
+  }
+
   reviewOrder(id: string, request: ReviewOrderRequest): Observable<ApiResponse<DraftOrderResponse>> {
     return this.http.patch<ApiResponse<DraftOrderResponse>>(
       `${this.apiUrl}/${encodeURIComponent(id)}/review`,

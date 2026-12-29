@@ -66,14 +66,14 @@
             <td><strong>{{ log.actor_username }}</strong></td>
             <td>
               <span class="badge" [ngClass]="getModuleBadgeClass(log.module_name)">
-                {{ log.module_name }}
+                {{ getModuleLabel(log.module_name) }}
               </span>
             </td>
-            <td><code>{{ log.action_name }}</code></td>
+            <td><strong>{{ getActionLabel(log.action_name) }}</strong></td>
             <td>{{ log.summary }}</td>
             <td class="col-actions">
               <button type="button" class="btn btn-secondary btn-sm" (click)="openDetail(log)">
-                Xem JSON
+                Xem chi tiết
               </button>
             </td>
           </tr>
@@ -99,9 +99,9 @@
   <div class="modal-dialog audit-detail-dialog" (click)="$event.stopPropagation()">
     <div class="modal-header">
       <div>
-        <h3 class="modal-title">Chi tiết nhật ký — {{ selectedLog.action_name }}</h3>
+        <h3 class="modal-title">Chi tiết thao tác — {{ getActionLabel(selectedLog.action_name) }}</h3>
         <p class="modal-subtitle">
-          {{ selectedLog.actor_username }} • {{ selectedLog.module_name }} •
+          {{ selectedLog.actor_username }} • {{ getModuleLabel(selectedLog.module_name) }} •
           {{ selectedLog.created_at | date: 'HH:mm:ss dd/MM/yyyy' }}
         </p>
       </div>
@@ -117,12 +117,20 @@
 
       <div class="audit-diff-grid">
         <div>
-          <span class="form-label">Trước thay đổi (Before JSON)</span>
-          <pre class="audit-json-pre">{{ formatJsonPretty(selectedLog.before_json) }}</pre>
+          <span class="form-label">Thông tin trước thay đổi</span>
+          <div class="audit-json-pre">
+            <div *ngFor="let entry of parseChangeEntries(selectedLog.before_json)">
+              <strong>{{ entry.label }}:</strong> {{ entry.value }}
+            </div>
+          </div>
         </div>
         <div>
-          <span class="form-label">Sau thay đổi (After JSON)</span>
-          <pre class="audit-json-pre">{{ formatJsonPretty(selectedLog.after_json) }}</pre>
+          <span class="form-label">Thông tin sau thay đổi</span>
+          <div class="audit-json-pre">
+            <div *ngFor="let entry of parseChangeEntries(selectedLog.after_json)">
+              <strong>{{ entry.label }}:</strong> {{ entry.value }}
+            </div>
+          </div>
         </div>
       </div>
 

@@ -5,9 +5,6 @@
         <i class="fa-regular fa-id-card profile-title-icon" aria-hidden="true"></i>
         Hồ sơ &amp; Quyền tài khoản
       </h2>
-      <p class="voie-page-subtitle">
-        Xem, cập nhật thông tin cá nhân và tra cứu quyền RBAC hiệu lực của tài khoản đang đăng nhập.
-      </p>
     </div>
 
     <div class="voie-page-actions">
@@ -44,9 +41,9 @@
       <div>
         <div class="voie-stat-label">Trạng thái</div>
         <div class="voie-stat-value">
-          <span class="badge" [ngClass]="getStatusBadgeClass(profile.status)">{{ profile.status }}</span>
+          <span class="badge" [ngClass]="getStatusBadgeClass(profile.status)">{{ getStatusLabel(profile.status) }}</span>
         </div>
-        <div class="voie-stat-meta">Bảng accounts / user_profiles</div>
+        <div class="voie-stat-meta">Tình trạng tài khoản</div>
       </div>
       <span class="stat-icon stat-icon--emerald"><i class="fa-solid fa-circle-check" aria-hidden="true"></i></span>
     </div>
@@ -55,10 +52,10 @@
       <div>
         <div class="voie-stat-label">Vai trò được gán</div>
         <div class="voie-stat-value role-badges-wrap">
-          <span *ngFor="let r of profile.roles" class="badge badge-indigo">{{ r }}</span>
+          <span *ngFor="let r of profile.roles" class="badge badge-indigo">{{ getRoleLabel(r) }}</span>
           <span *ngIf="!profile.roles.length" class="badge badge-draft">Chưa có</span>
         </div>
-        <div class="voie-stat-meta">Quản lý bởi RBAC</div>
+        <div class="voie-stat-meta">Nhóm quyền sử dụng</div>
       </div>
       <span class="stat-icon stat-icon--blue"><i class="fa-solid fa-user-shield" aria-hidden="true"></i></span>
     </div>
@@ -67,7 +64,7 @@
       <div>
         <div class="voie-stat-label">Quyền hiệu lực</div>
         <div class="voie-stat-value tabular-nums">{{ permissions.length }}</div>
-        <div class="voie-stat-meta">Mã quyền PERM_* từ JWT/Redis</div>
+        <div class="voie-stat-meta">Chức năng được phép dùng</div>
       </div>
       <span class="stat-icon stat-icon--amber"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i></span>
     </div>
@@ -79,7 +76,6 @@
       <div class="voie-card-header">
         <div>
           <h3 class="voie-card-title">Thông tin hồ sơ cá nhân</h3>
-          <p class="voie-card-sub">Lưu trực tiếp vào bảng <code>user_profiles</code> thông qua <code>PUT /api/v1/users/me</code>.</p>
         </div>
       </div>
 
@@ -131,62 +127,32 @@
       </form>
     </section>
 
-    <!-- Right: RBAC Permissions Inspector -->
+    <!-- Right: Permissions List -->
     <section class="voie-card">
       <div class="voie-card-header">
         <div>
-          <h3 class="voie-card-title">Quyền hiệu lực &amp; Kiểm tra RBAC</h3>
-          <p class="voie-card-sub">Kiểm chứng quyền thực tế qua <code>POST /api/v1/auth/check-permission</code>.</p>
+          <h3 class="voie-card-title">Danh sách quyền đang được cấp</h3>
         </div>
       </div>
 
       <div class="voie-card-body rbac-panel">
-        <div class="perm-checker-box">
-          <div class="perm-checker-row">
-            <div class="form-group">
-              <label class="form-label" for="chk-res">Resource</label>
-              <select id="chk-res" class="form-control mono-code" [(ngModel)]="checkResource">
-                <option *ngFor="let r of resourceSuggestions" [value]="r">{{ r }}</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="chk-act">Action</label>
-              <select id="chk-act" class="form-control mono-code" [(ngModel)]="checkAction">
-                <option *ngFor="let a of actionSuggestions" [value]="a">{{ a }}</option>
-              </select>
-            </div>
-            <button type="button" class="btn btn-secondary btn-sm checker-btn" (click)="runPermissionCheck()" [disabled]="checkingPermission">
-              <i class="fa-solid" [ngClass]="checkingPermission ? 'fa-spinner fa-spin' : 'fa-shield-check'" aria-hidden="true"></i>
-              <span>Kiểm tra</span>
-            </button>
-          </div>
-
-          <div *ngIf="checkResult" class="check-result-pill" [class.is-allowed]="checkResult.allowed" [class.is-denied]="!checkResult.allowed">
-            <i class="fa-solid" [ngClass]="checkResult.allowed ? 'fa-circle-check' : 'fa-ban'" aria-hidden="true"></i>
-            <span>
-              <code>PERM_{{ checkResult.resource }}_{{ checkResult.action }}</code>:
-              <strong>{{ checkResult.allowed ? 'ĐƯỢC PHÉP (ALLOWED)' : 'BỊ TỪ CHỐI (DENIED)' }}</strong>
-            </span>
-          </div>
-        </div>
-
         <div class="perm-search-row">
           <input
             type="text"
             class="form-control"
             [(ngModel)]="permSearch"
-            placeholder="Lọc nhanh mã quyền (VD: ORDER, CATALOG, ADMIN)..." />
+            placeholder="Tìm nhanh quyền (VD: Đơn hàng, Catalog, Bài đăng)..." />
         </div>
 
         <div *ngIf="!loading && filteredPermissionGroups.length === 0" class="empty-perms">
-          Không có mã quyền nào khớp bộ lọc.
+          Không có quyền nào khớp từ khóa tìm kiếm.
         </div>
 
         <div class="perm-groups-list">
           <div *ngFor="let grp of filteredPermissionGroups" class="perm-group-block">
-            <div class="perm-group-title">{{ grp.group }} ({{ grp.items.length }})</div>
+            <div class="perm-group-title">{{ getGroupLabel(grp.group) }} ({{ grp.items.length }})</div>
             <div class="perm-chip-list">
-              <span *ngFor="let code of grp.items" class="perm-chip mono-code">{{ code }}</span>
+              <span *ngFor="let code of grp.items" class="perm-chip">{{ getPermissionLabel(code) }}</span>
             </div>
           </div>
         </div>

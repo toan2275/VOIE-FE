@@ -32,6 +32,8 @@ export interface CreateDraftOrderRequest {
   order_note?: string | null;
   extraction_engine?: string | null;
   source_conversation_id?: string | null;
+  order_type?: string | null;
+  exchange_from_order_id?: string | null;
   items: DraftOrderItemRequest[];
   evidence_spans?: EvidenceSpanRequest[];
 }

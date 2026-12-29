@@ -15,7 +15,7 @@ import { VoiePreferences, VoiePreferencesService } from '../../../service/System
 })
 export class SettingsComponent implements OnInit, OnDestroy {
   readonly providerOptions: Array<{ value: VoiePreferences['llmProvider']; label: string }> = [
-    { value: 'auto', label: 'Tự động (theo cấu hình Backend)' },
+    { value: 'auto', label: 'Tự động (theo cấu hình máy chủ)' },
     { value: 'gemini', label: 'Google Gemini' },
     { value: 'openai', label: 'OpenAI' }
   ];

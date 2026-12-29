@@ -34,6 +34,12 @@
         <button type="button" class="chip-btn" [class.is-active]="statusFilter === 'CONFIRMED'" (click)="onStatusFilterChange('CONFIRMED')">
           Đã chốt đơn
         </button>
+        <button type="button" class="chip-btn" [class.is-active]="statusFilter === 'RETURN_REQUESTED'" (click)="onStatusFilterChange('RETURN_REQUESTED')">
+          Yêu cầu trả/đổi
+        </button>
+        <button type="button" class="chip-btn" [class.is-active]="statusFilter === 'RETURNED'" (click)="onStatusFilterChange('RETURNED')">
+          Đã trả hàng
+        </button>
         <button type="button" class="chip-btn" [class.is-active]="statusFilter === 'REJECTED'" (click)="onStatusFilterChange('REJECTED')">
           Từ chối
         </button>
@@ -75,6 +81,9 @@
           <tr *ngFor="let ord of orders">
             <td>
               <code>{{ ord.order_code }}</code>
+              <div class="sub-meta" *ngIf="ord.exchange_from_order_code">
+                <span class="badge badge-indigo">Đổi từ #{{ ord.exchange_from_order_code }}</span>
+              </div>
               <div class="sub-meta" *ngIf="ord.needs_manual_review">
                 <span class="badge badge-warning">Cần kiểm tra</span>
               </div>
@@ -98,6 +107,9 @@
               <span class="badge" [ngClass]="getStatusBadgeClass(ord.status)">
                 {{ getStatusLabel(ord.status) }}
               </span>
+              <div class="sub-meta" *ngIf="ord.return_reason">
+                {{ ord.return_reason }}
+              </div>
             </td>
             <td class="col-actions">
               <div class="row-actions">
@@ -119,7 +131,28 @@
                   Từ chối
                 </button>
                 <button
-                  *ngIf="canReview && (ord.status === 'PENDING_REVIEW' || ord.status === 'CONFIRMED')"
+                  *ngIf="canReview && ord.status === 'CONFIRMED'"
+                  type="button"
+                  class="btn btn-outline-warning btn-sm"
+                  (click)="openReviewModal(ord, 'RETURN_REQUESTED')">
+                  Yêu cầu trả
+                </button>
+                <button
+                  *ngIf="canReview && (ord.status === 'CONFIRMED' || ord.status === 'RETURN_REQUESTED')"
+                  type="button"
+                  class="btn btn-outline-danger btn-sm"
+                  (click)="openReviewModal(ord, 'RETURNED')">
+                  Đã trả (Hoàn tồn)
+                </button>
+                <button
+                  *ngIf="canReview && ord.status === 'RETURN_REQUESTED'"
+                  type="button"
+                  class="btn btn-outline-success btn-sm"
+                  (click)="openReviewModal(ord, 'CONFIRMED')">
+                  Giữ lại đơn
+                </button>
+                <button
+                  *ngIf="canReview && (ord.status === 'PENDING_REVIEW' || ord.status === 'CONFIRMED' || ord.status === 'RETURN_REQUESTED')"
                   type="button"
                   class="btn btn-outline-warning btn-sm"
                   (click)="openReviewModal(ord, 'CANCELLED')">
@@ -215,6 +248,14 @@
               <span class="order-info-label">Ghi chú giá / Ship</span>
               <span class="order-info-value">{{ selectedOrder.price_note || '—' }}</span>
             </div>
+            <div class="order-info-item order-info-item--full" *ngIf="selectedOrder.exchange_from_order_code">
+              <span class="order-info-label">Đơn gốc trước đổi</span>
+              <span class="order-info-value"><code>#{{ selectedOrder.exchange_from_order_code }}</code></span>
+            </div>
+            <div class="order-info-item order-info-item--full" *ngIf="selectedOrder.return_reason">
+              <span class="order-info-label">Lý do trả / đổi hàng</span>
+              <span class="order-info-value">{{ selectedOrder.return_reason }}</span>
+            </div>
             <div class="order-info-item order-info-item--full" *ngIf="selectedOrder.order_note">
               <span class="order-info-label">Ghi chú đơn hàng</span>
               <span class="order-info-value">{{ selectedOrder.order_note }}</span>
@@ -299,6 +340,20 @@
               (click)="openReviewFromDetail('CONFIRMED')">
               <i class="fa-solid fa-check" aria-hidden="true"></i>
               <span>Chốt đơn</span>
+            </button>
+            <button
+              *ngIf="canReview && selectedOrder.status === 'CONFIRMED'"
+              type="button"
+              class="btn btn-outline-warning"
+              (click)="openReviewFromDetail('RETURN_REQUESTED')">
+              <span>Yêu cầu trả/đổi</span>
+            </button>
+            <button
+              *ngIf="canReview && (selectedOrder.status === 'CONFIRMED' || selectedOrder.status === 'RETURN_REQUESTED')"
+              type="button"
+              class="btn btn-outline-danger"
+              (click)="openReviewFromDetail('RETURNED')">
+              <span>Xác nhận đã trả (Hoàn tồn)</span>
             </button>
           </div>
         </div>

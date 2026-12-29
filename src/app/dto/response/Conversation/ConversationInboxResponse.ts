@@ -29,6 +29,13 @@ export interface ConversationSessionResponse {
   linked_draft_order_id: string | null;
   linked_draft_order_code: string | null;
   linked_draft_order_status?: OrderStatus | null;
+  previous_draft_order_id?: string | null;
+  previous_draft_order_code?: string | null;
+  previous_draft_order_status?: OrderStatus | null;
+  previous_order_summary?: string | null;
+  previous_customer_name?: string | null;
+  previous_phone?: string | null;
+  previous_shipping_address?: string | null;
   unread_count: number;
   last_message_preview: string | null;
   ai_summary: string | null;

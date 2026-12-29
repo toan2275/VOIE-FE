@@ -10,10 +10,6 @@
 
     <div class="auth-heading">
       <h1 class="auth-title">Đăng nhập</h1>
-      <p class="auth-subtitle">
-        Chưa có tài khoản nhân viên?
-        <a routerLink="/register">Đăng ký ngay</a>
-      </p>
     </div>
 
     <form [formGroup]="loginForm" (ngSubmit)="onSubmit()">
@@ -79,7 +75,7 @@
       <ng-container *ngIf="enableDemoLogin">
         <div class="divider">
           <div class="divider-line"></div>
-          <span>TÀI KHOẢN MẪU (DEV)</span>
+          <span>TÀI KHOẢN DÙNG THỬ</span>
           <div class="divider-line"></div>
         </div>
 

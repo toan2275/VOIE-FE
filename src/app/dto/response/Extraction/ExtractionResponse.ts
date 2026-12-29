@@ -122,6 +122,19 @@ export interface ProductAdviceItemResponse {
   availability_note: string;
 }
 
+export interface ReferencedOrderContextResponse {
+  order_id?: string | null;
+  order_code?: string | null;
+  status?: string | null;
+  items_summary?: string | null;
+  customer_name?: string | null;
+  phone?: string | null;
+  shipping_address?: string | null;
+  total_amount_vnd?: number | null;
+  suggested_action?: string | null;
+  action_label?: string | null;
+}
+
 export interface ConversationAiAssistResponse {
   understood_intent: string;
   understood_intent_label: string;
@@ -130,6 +143,7 @@ export interface ConversationAiAssistResponse {
   reply_mode: string;
   suggested_reply: string;
   missing_or_ambiguous_fields: string[];
+  referenced_order?: ReferencedOrderContextResponse | null;
   can_auto_create_order: boolean;
   role_boundary_note: string;
   provider_used: string;
@@ -143,6 +157,12 @@ export interface ExtractResponse {
   llm_preprocess: LlmPreprocessResponse | null;
   method: ExtractionMethod;
   order_status: string;
+  cancel_intent_detected?: boolean;
+  cancel_evidence_span?: EvidenceSpanResponse | null;
+  return_intent_detected?: boolean;
+  return_evidence_span?: EvidenceSpanResponse | null;
+  exchange_intent_detected?: boolean;
+  exchange_evidence_span?: EvidenceSpanResponse | null;
   spans: SpanItemResponse[];
   fields: Record<string, FieldResultResponse>;
   warnings: ExtractionWarningResponse[];
@@ -154,6 +174,10 @@ export interface MultiTurnExtractResponse {
   order_status: string;
   cancel_intent_detected?: boolean;
   cancel_evidence_span?: EvidenceSpanResponse | null;
+  return_intent_detected?: boolean;
+  return_evidence_span?: EvidenceSpanResponse | null;
+  exchange_intent_detected?: boolean;
+  exchange_evidence_span?: EvidenceSpanResponse | null;
   estimated_total_vnd?: number | null;
   out_of_stock?: boolean;
   turns: TurnExtractionResponse[];

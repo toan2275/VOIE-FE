@@ -66,9 +66,12 @@ export class ProfileComponent implements OnInit, OnDestroy {
   }
 
   get filteredPermissionGroups(): PermissionGroup[] {
-    const query = this.permSearch.trim().toUpperCase();
+    const query = this.permSearch.trim().toLowerCase();
     const filtered = query
-      ? this.permissions.filter((p) => p.toUpperCase().includes(query))
+      ? this.permissions.filter((p) => {
+          const label = this.getPermissionLabel(p).toLowerCase();
+          return label.includes(query) || p.toLowerCase().includes(query);
+        })
       : this.permissions;
 
     const grouped = new Map<string, string[]>();
@@ -81,6 +84,61 @@ export class ProfileComponent implements OnInit, OnDestroy {
     }
 
     return Array.from(grouped.entries()).map(([group, items]) => ({ group, items }));
+  }
+
+  getStatusLabel(status?: AccountStatus | string | null): string {
+    switch ((status || '').toUpperCase()) {
+      case 'ACTIVE':
+        return 'Đang hoạt động';
+      case 'INACTIVE':
+        return 'Tạm ngưng';
+      case 'SUSPENDED':
+        return 'Bị khóa';
+      default:
+        return status || '—';
+    }
+  }
+
+  getRoleLabel(role?: string | null): string {
+    switch ((role || '').toUpperCase()) {
+      case 'ROLE_ADMIN':
+        return 'Quản trị viên';
+      case 'ROLE_USER':
+        return 'Nhân viên';
+      default:
+        return role || '—';
+    }
+  }
+
+  getGroupLabel(groupKey: string): string {
+    const labels: Record<string, string> = {
+      ADMIN: 'Quản trị hệ thống',
+      CATALOG: 'Danh mục & Kho',
+      COMMENT: 'Bình luận khách hàng',
+      ORDER: 'Đơn hàng & Chốt đơn',
+      POST: 'Bài đăng bán hàng',
+      USER: 'Quản lý người dùng',
+      REPORT: 'Báo cáo & Thống kê'
+    };
+    return labels[groupKey.toUpperCase()] || groupKey;
+  }
+
+  getPermissionLabel(code: string): string {
+    const labels: Record<string, string> = {
+      PERM_ADMIN_MANAGE: 'Quản trị phân quyền, kênh bán & nhật ký',
+      PERM_CATALOG_READ: 'Xem Catalog & Phân loại, tồn kho',
+      PERM_CATALOG_UPDATE: 'Thêm / sửa Catalog & Phân loại, tồn kho',
+      PERM_COMMENT_WRITE: 'Phản hồi bình luận khách hàng',
+      PERM_ORDER_CREATE: 'Tạo đơn hàng nháp',
+      PERM_ORDER_EXTRACT: 'Chốt đơn Pancake & trích xuất AI',
+      PERM_ORDER_READ: 'Xem Đơn hàng, Khách hàng & Dashboard',
+      PERM_ORDER_REVIEW: 'Duyệt chốt / hủy đơn hàng',
+      PERM_POST_READ: 'Xem bài đăng & bình luận',
+      PERM_POST_WRITE: 'Tạo / sửa / đăng bài bán hàng',
+      PERM_USER_READ: 'Xem danh sách người dùng',
+      PERM_USER_UPDATE: 'Cập nhật tài khoản người dùng'
+    };
+    return labels[code.toUpperCase()] || code;
   }
 
   get fullNameDisplay(): string {
