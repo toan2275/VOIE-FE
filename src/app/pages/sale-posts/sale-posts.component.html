@@ -556,7 +556,11 @@
             <ng-container *ngIf="selectedComment.draft_order_code; else createDraftBtnTpl">
               <a routerLink="/orders" class="btn btn-outline-success btn-sm">
                 <i class="fa-solid fa-file-invoice" aria-hidden="true"></i>
-                <span>Xem đơn {{ selectedComment.draft_order_code }}</span>
+                <span>
+                  {{ (selectedComment.intent === 'RETURN_INTENT' || selectedComment.intent === 'CANCEL_INTENT')
+                    ? ('Xử lý đơn ' + selectedComment.draft_order_code)
+                    : ('Xem đơn ' + selectedComment.draft_order_code) }}
+                </span>
               </a>
             </ng-container>
 
