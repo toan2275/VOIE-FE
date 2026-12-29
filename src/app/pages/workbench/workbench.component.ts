@@ -25,6 +25,7 @@ import {
   LlmPreprocessResponse,
   MultiTurnExtractResponse,
   ProductAdviceItemResponse,
+  ReferencedOrderContextResponse,
   TurnExtractionResponse
 } from '../../dto/response/Extraction/ExtractionResponse';
 import { LlmStatusResponse } from '../../dto/response/Health/HealthResponse';
@@ -172,6 +173,7 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
   matchedCrmCustomer: CustomerResponse | null = null;
   lookingUpCrm = false;
   savingOrder = false;
+  processingReferencedOrder = false;
   lastSavedOrder: DraftOrderResponse | null = null;
   orderSaveError: UiErrorState = emptyUiError();
 
@@ -895,15 +897,38 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
   // ─── Zone 4: Draft Order Form + CRM Lookup ──────────────────────────────────
   private populateDraftFromM3(m3: MultiTurnExtractResponse, fallbackName: string): void {
     const fields = m3.fields || {};
-    this.draftCustomerName = this.getFieldVal(fields['NAME']) || fallbackName || '';
-    const extractedPhone = this.getFieldVal(fields['PHONE']) || '';
+    const refOrder = this.referencedOrder;
+    const isPostOrderChange =
+      Boolean(m3.exchange_intent_detected) ||
+      Boolean(m3.return_intent_detected) ||
+      this.llmAssist?.understood_intent === 'EXCHANGE_INTENT' ||
+      this.llmAssist?.understood_intent === 'CHANGE_REQUEST';
+
+    this.draftCustomerName =
+      this.getFieldVal(fields['NAME']) ||
+      (isPostOrderChange ? refOrder?.customer_name || '' : '') ||
+      fallbackName ||
+      '';
+    const extractedPhone =
+      this.getFieldVal(fields['PHONE']) ||
+      (isPostOrderChange ? refOrder?.phone || '' : '');
     this.draftPhone = extractedPhone;
-    this.draftShippingAddress = this.getFieldVal(fields['ADDR']) || '';
+    this.draftShippingAddress =
+      this.getFieldVal(fields['ADDR']) ||
+      (isPostOrderChange ? refOrder?.shipping_address || '' : '');
     this.draftDeliveryTime = this.getFieldVal(fields['TIME']) || '';
     this.draftPriceNote = this.getFieldVal(fields['PRICE_NOTE']) || '';
-    this.draftOrderNote = m3.cancel_intent_detected
-      ? '[CHÚ Ý] Khách có dấu hiệu hủy/hoãn đơn trong hội thoại — kiểm tra kỹ trước khi chốt.'
-      : '';
+    if (m3.return_intent_detected) {
+      this.draftOrderNote = refOrder?.order_code
+        ? `[TRẢ HÀNG] Khách yêu cầu trả hàng cho đơn #${refOrder.order_code}.`
+        : '[CHÚ Ý] Khách yêu cầu trả hàng / hoàn đơn.';
+    } else if (m3.exchange_intent_detected && refOrder?.order_code) {
+      this.draftOrderNote = `Đổi mẫu từ đơn #${refOrder.order_code}`;
+    } else {
+      this.draftOrderNote = m3.cancel_intent_detected
+        ? '[CHÚ Ý] Khách có dấu hiệu hủy/hoãn đơn trong hội thoại — kiểm tra kỹ trước khi chốt.'
+        : '';
+    }
 
     const fallbackItemSku =
       fields['ITEM']?.status === 'FOUND' && fields['ITEM']?.normalized_value
@@ -1160,53 +1185,99 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
     }, 0);
   }
 
-  submitDraftOrder(): void {
-    if (!this.activeConversation) {
-      this.toastr.warning('Vui lòng chọn một phiên hội thoại trước.');
-      return;
+  get referencedOrder(): ReferencedOrderContextResponse | null {
+    if (this.llmAssist?.referenced_order?.order_code || this.llmAssist?.referenced_order?.order_id) {
+      return this.llmAssist.referenced_order;
     }
-    const validLines = this.draftLines.filter(
-      (line) => line.raw_product_text.trim().length > 0 || line.sku.trim().length > 0
+    if (this.activeConversation?.previous_draft_order_code || this.activeConversation?.previous_draft_order_id) {
+      return {
+        order_id: this.activeConversation.previous_draft_order_id,
+        order_code: this.activeConversation.previous_draft_order_code,
+        status: this.activeConversation.previous_draft_order_status || null,
+        items_summary: this.activeConversation.previous_order_summary || null,
+        customer_name: this.activeConversation.previous_customer_name || null,
+        phone: this.activeConversation.previous_phone || null,
+        shipping_address: this.activeConversation.previous_shipping_address || null
+      };
+    }
+    return null;
+  }
+
+  get isExchangeMode(): boolean {
+    const ref = this.referencedOrder;
+    const action = ref?.suggested_action;
+    if (action === 'EXCHANGE_ORDER' || action === 'UPDATE_ORDER') {
+      return true;
+    }
+    return Boolean(
+      ref?.order_id &&
+        (this.m3Extraction?.exchange_intent_detected ||
+          this.llmAssist?.understood_intent === 'EXCHANGE_INTENT') &&
+        this.draftLines.length > 0
     );
-    if (validLines.length === 0) {
-      this.toastr.warning('Đơn hàng nháp cần ít nhất 1 dòng sản phẩm.');
+  }
+
+  handleReferencedOrderStatusAction(targetStatus: OrderStatus): void {
+    const ref = this.referencedOrder;
+    if (!ref?.order_id || !this.activeConversation || this.processingReferencedOrder) {
+      return;
+    }
+    const reason =
+      targetStatus === 'RETURN_REQUESTED'
+        ? 'Khách nhắn yêu cầu trả/đổi hàng qua Pancake AI'
+        : targetStatus === 'RETURNED'
+          ? 'Xác nhận trả hàng & hoàn tồn kho từ Pancake AI'
+          : 'Khách yêu cầu hủy đơn qua Pancake AI';
+
+    this.processingReferencedOrder = true;
+    this.draftOrderService
+      .reviewOrder(ref.order_id, { status: targetStatus, note: reason })
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (res) => {
+          this.processingReferencedOrder = false;
+          if (res.data) {
+            this.lastSavedOrder = res.data;
+            if (this.llmAssist?.referenced_order) {
+              this.llmAssist = {
+                ...this.llmAssist,
+                referenced_order: {
+                  ...this.llmAssist.referenced_order,
+                  status: res.data.status,
+                  suggested_action: 'NONE'
+                }
+              };
+            }
+          }
+          this.loadConversations(false);
+          if (this.activeConversation) {
+            this.selectConversation(this.activeConversation);
+          }
+          this.toastr.success(`Đã cập nhật đơn #${ref.order_code} sang trạng thái ${this.getLinkedOrderLabel(targetStatus)}.`);
+        },
+        error: (err) => {
+          this.processingReferencedOrder = false;
+          this.toastr.error(this.apiError.normalize(err, 'Không cập nhật được trạng thái đơn liên kết').message);
+        }
+      });
+  }
+
+  submitDraftOrder(): void {
+    const payload = this.buildDraftOrderPayload();
+    if (!payload || !this.activeConversation) {
       return;
     }
 
-    const joinedRawMessage = this.buildJoinedConversationText();
-    const itemRequests: DraftOrderItemRequest[] = validLines.map((line) => ({
-      sku: line.sku.trim() || null,
-      variant_id: line.variant_id || null,
-      category_code: line.category_code || null,
-      raw_product_text: line.raw_product_text.trim() || line.sku.trim(),
-      quantity: line.quantity && line.quantity > 0 ? line.quantity : null,
-      unit_price_vnd: line.unit_price_vnd,
-      color: line.color.trim() || null,
-      size: line.size.trim() || null,
-      sku_status: line.sku.trim() ? 'FOUND' : line.sku_status
-    }));
-
-    const evidenceSpans = this.buildSafeEvidenceSpans(joinedRawMessage);
-
-    const payload: CreateDraftOrderRequest = {
-      raw_message: joinedRawMessage,
-      customer_name: this.draftCustomerName.trim() || null,
-      phone: this.draftPhone.trim() || null,
-      shipping_address: this.draftShippingAddress.trim() || null,
-      delivery_time: this.draftDeliveryTime.trim() || null,
-      price_note: this.draftPriceNote.trim() || null,
-      order_note: this.draftOrderNote.trim() || null,
-      extraction_engine: 'M3_hybrid_ner_norm',
-      source_conversation_id: this.activeConversation.id,
-      items: itemRequests,
-      evidence_spans: evidenceSpans
-    };
-
+    const ref = this.referencedOrder;
+    const useExchangeEndpoint = this.isExchangeMode && Boolean(ref?.order_id);
     this.savingOrder = true;
     this.orderSaveError = emptyUiError();
 
-    this.draftOrderService
-      .createDraftOrder(payload)
+    const request$ = useExchangeEndpoint && ref?.order_id
+      ? this.draftOrderService.exchangeOrder(ref.order_id, payload)
+      : this.draftOrderService.createDraftOrder(payload);
+
+    request$
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (res) => {
@@ -1226,16 +1297,63 @@ export class WorkbenchComponent implements OnInit, OnDestroy {
               this.loadConversations(false);
             }
             this.conversationService.notifyConversationUpdated(this.activeConversation.id);
-            this.toastr.success(`Đã tạo đơn hàng nháp ${this.lastSavedOrder.order_code}!`);
+            this.toastr.success(
+              useExchangeEndpoint
+                ? `Đã xử lý đổi mẫu sang đơn ${this.lastSavedOrder.order_code}!`
+                : `Đã tạo đơn hàng nháp ${this.lastSavedOrder.order_code}!`
+            );
           }
         },
         error: (err) => {
           this.savingOrder = false;
           this.orderSaveError = toUiError(
-            this.apiError.normalize(err, 'Không lưu được đơn hàng nháp')
+            this.apiError.normalize(err, useExchangeEndpoint ? 'Không xử lý được đổi đơn' : 'Không lưu được đơn hàng nháp')
           );
         }
       });
+  }
+
+  private buildDraftOrderPayload(): CreateDraftOrderRequest | null {
+    if (!this.activeConversation) {
+      this.toastr.warning('Vui lòng chọn một phiên hội thoại trước.');
+      return null;
+    }
+    const validLines = this.draftLines.filter(
+      (line) => line.raw_product_text.trim().length > 0 || line.sku.trim().length > 0
+    );
+    if (validLines.length === 0) {
+      this.toastr.warning('Đơn hàng nháp cần ít nhất 1 dòng sản phẩm.');
+      return null;
+    }
+
+    const joinedRawMessage = this.buildJoinedConversationText();
+    const itemRequests: DraftOrderItemRequest[] = validLines.map((line) => ({
+      sku: line.sku.trim() || null,
+      variant_id: line.variant_id || null,
+      category_code: line.category_code || null,
+      raw_product_text: line.raw_product_text.trim() || line.sku.trim(),
+      quantity: line.quantity && line.quantity > 0 ? line.quantity : null,
+      unit_price_vnd: line.unit_price_vnd,
+      color: line.color.trim() || null,
+      size: line.size.trim() || null,
+      sku_status: line.sku.trim() ? 'FOUND' : line.sku_status
+    }));
+
+    const evidenceSpans = this.buildSafeEvidenceSpans(joinedRawMessage);
+
+    return {
+      raw_message: joinedRawMessage,
+      customer_name: this.draftCustomerName.trim() || null,
+      phone: this.draftPhone.trim() || null,
+      shipping_address: this.draftShippingAddress.trim() || null,
+      delivery_time: this.draftDeliveryTime.trim() || null,
+      price_note: this.draftPriceNote.trim() || null,
+      order_note: this.draftOrderNote.trim() || null,
+      extraction_engine: 'M3_hybrid_ner_norm',
+      source_conversation_id: this.activeConversation.id,
+      items: itemRequests,
+      evidence_spans: evidenceSpans
+    };
   }
 
   getActiveRound(conv?: ConversationSessionResponse | null): number {

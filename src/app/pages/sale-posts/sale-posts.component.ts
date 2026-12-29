@@ -58,7 +58,15 @@ export class SalePostsComponent implements OnInit, OnDestroy {
   readonly getPostImages = resolvePostImages;
   readonly platforms: PostPlatform[] = ['INTERNAL', 'FACEBOOK', 'MULTI_CHANNEL'];
   readonly statuses: PostStatus[] = ['PUBLISHED', 'DRAFT', 'ARCHIVED'];
-  readonly intents: CommentIntent[] = ['ORDER_INTENT', 'PRODUCT_INQUIRY', 'OUT_OF_CATALOG', 'GENERAL_CHAT'];
+  readonly intents: CommentIntent[] = [
+    'ORDER_INTENT',
+    'PRODUCT_INQUIRY',
+    'RETURN_INTENT',
+    'EXCHANGE_INTENT',
+    'CANCEL_INTENT',
+    'OUT_OF_CATALOG',
+    'GENERAL_CHAT'
+  ];
   readonly replyStatuses: CommentReplyStatus[] = ['DRAFT_GENERATED', 'PENDING', 'REPLIED', 'SKIPPED', 'FAILED'];
   readonly queueTabs: Array<{ key: PostQueueFilter; label: string }> = [
     { key: 'ALL', label: 'Tất cả bài đăng' },
@@ -352,6 +360,12 @@ export class SalePostsComponent implements OnInit, OnDestroy {
         return 'Khách có nhu cầu đặt mua sản phẩm';
       case 'PRODUCT_INQUIRY':
         return 'Khách đang hỏi giá, màu sắc, size hoặc phí ship';
+      case 'CANCEL_INTENT':
+        return 'Khách yêu cầu hủy hoặc ngưng đơn đã đặt';
+      case 'RETURN_INTENT':
+        return 'Khách yêu cầu trả hàng / hoàn đơn';
+      case 'EXCHANGE_INTENT':
+        return 'Khách muốn đổi sang mẫu áo hoặc phân loại khác';
       case 'OUT_OF_CATALOG':
         return 'Khách hỏi mặt hàng ngoài danh mục áo của VOIE';
       default:
@@ -1009,6 +1023,32 @@ export class SalePostsComponent implements OnInit, OnDestroy {
     const hasPhone = Boolean(this.readExtractedString(comment, 'phone'));
     const hasAddress = Boolean(this.readExtractedString(comment, 'shipping_address'));
 
+    if (comment.intent === 'RETURN_INTENT') {
+      return {
+        label: comment.draft_order_code
+          ? `Khách yêu cầu trả hàng cho đơn #${comment.draft_order_code} — kiểm tra ở Đơn hàng hoặc Mở chat Pancake.`
+          : 'Khách yêu cầu trả hàng — hãy gửi trả lời xin mã đơn/SĐT hoặc Mở chat Pancake.',
+        isComplete: Boolean(comment.draft_order_code),
+        isError: true
+      };
+    }
+    if (comment.intent === 'CANCEL_INTENT') {
+      return {
+        label: comment.draft_order_code
+          ? `Khách muốn hủy đơn #${comment.draft_order_code} — kiểm tra ở Đơn hàng hoặc Mở chat Pancake.`
+          : 'Khách có ý định hủy đơn — hãy Mở chat Pancake hoặc xác nhận lại với khách.',
+        isComplete: false,
+        isError: true
+      };
+    }
+    if (comment.intent === 'EXCHANGE_INTENT') {
+      return {
+        label: comment.draft_order_code
+          ? `Khách muốn đổi mẫu (liên quan #${comment.draft_order_code}) — kiểm tra đơn hoặc Mở chat Pancake tư vấn thêm.`
+          : 'Khách muốn đổi sang mẫu khác — hãy gửi gợi ý mẫu còn hàng hoặc Mở chat Pancake.',
+        isComplete: Boolean(comment.draft_order_code)
+      };
+    }
     if (hasProduct && hasPhone && hasAddress) {
       return { label: 'Đã đủ thông tin giao hàng — sẵn sàng chốt Đơn nháp.', isComplete: true };
     }

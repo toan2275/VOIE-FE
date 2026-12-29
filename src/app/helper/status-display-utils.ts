@@ -117,6 +117,9 @@ export function getLinkedOrderBadgeClass(orderStatus?: OrderStatus | null): stri
   switch (orderStatus) {
     case 'CONFIRMED':
       return 'badge-success';
+    case 'RETURN_REQUESTED':
+      return 'badge-warning';
+    case 'RETURNED':
     case 'REJECTED':
       return 'badge-danger';
     case 'CANCELLED':
@@ -132,6 +135,10 @@ export function getLinkedOrderLabel(orderStatus?: OrderStatus | null): string {
   switch (orderStatus) {
     case 'CONFIRMED':
       return 'Đã chốt đơn';
+    case 'RETURN_REQUESTED':
+      return 'Yêu cầu trả/đổi';
+    case 'RETURNED':
+      return 'Đã trả hàng';
     case 'REJECTED':
       return 'Đã từ chối';
     case 'CANCELLED':
@@ -147,9 +154,11 @@ export function getLinkedOrderAlertClass(orderStatus?: OrderStatus | null): stri
   switch (orderStatus) {
     case 'CONFIRMED':
       return 'voie-alert--success';
+    case 'RETURNED':
     case 'REJECTED':
       return 'voie-alert--error';
     case 'PENDING_REVIEW':
+    case 'RETURN_REQUESTED':
     case 'CANCELLED':
       return 'voie-alert--warning';
     default:
@@ -196,6 +205,12 @@ export function getCommentIntentLabel(intent: CommentIntent): string {
       return 'Có nhu cầu mua';
     case 'PRODUCT_INQUIRY':
       return 'Hỏi sản phẩm';
+    case 'CANCEL_INTENT':
+      return 'Muốn hủy đơn';
+    case 'RETURN_INTENT':
+      return 'Yêu cầu trả hàng';
+    case 'EXCHANGE_INTENT':
+      return 'Đổi sang mẫu khác';
     case 'OUT_OF_CATALOG':
       return 'Ngoài Catalog';
     default:
@@ -209,6 +224,10 @@ export function getCommentIntentBadgeClass(intent: CommentIntent): string {
       return 'badge-indigo';
     case 'PRODUCT_INQUIRY':
       return 'badge-info';
+    case 'CANCEL_INTENT':
+    case 'EXCHANGE_INTENT':
+      return 'badge-warning';
+    case 'RETURN_INTENT':
     case 'OUT_OF_CATALOG':
       return 'badge-danger';
     default:

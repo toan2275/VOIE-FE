@@ -168,6 +168,8 @@ export class AuditLogsComponent implements OnInit, OnDestroy {
     const valMap: Record<string, string> = {
       PENDING_REVIEW: 'Chờ duyệt',
       CONFIRMED: 'Đã chốt đơn',
+      RETURN_REQUESTED: 'Yêu cầu trả/đổi',
+      RETURNED: 'Đã trả hàng',
       REJECTED: 'Đã từ chối',
       CANCELLED: 'Đã hủy',
       ACTIVE: 'Đang hoạt động',

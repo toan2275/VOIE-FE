@@ -39,6 +39,10 @@ export interface DraftOrderResponse {
   extraction_engine: string | null;
   needs_manual_review: boolean;
   total_amount_vnd?: number | null;
+  order_type?: string | null;
+  exchange_from_order_id?: string | null;
+  exchange_from_order_code?: string | null;
+  return_reason?: string | null;
   cancel_reason?: string | null;
   cancelled_by?: string | null;
   cancelled_at?: string | null;
